@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>STG青写真メーカー | 1ステージ縦スクロールSTG錬成ツール</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    /* ブループリント（青写真）風の背景グリッドと基本スタイル */
+    :root {
+      --bp-bg: #0a192f;
+      --bp-panel: #112240;
+      --bp-border: #233554;
+      --bp-cyan: #38bdf8;
+      --bp-grid: rgba(56, 189, 248, 0.08);
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: var(--bp-bg);
+      background-image:
+        linear-gradient(to right, var(--bp-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bp-grid) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #e2e8f0;
+      overscroll-behavior-y: contain;
+    }
+
+    /* 描画キャンバスのチェッカーボード背景（透過確認用） */
+    .canvas-checker {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* タッチ描画中のスクロール防止 */
+    canvas#drawCanvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a192f;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #233554;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center pb-12 selection:bg-sky-500 selection:text-white">
+
+  <!-- トースト通知エリア（alert代替） -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-sm"></div>
+
+  <!-- メインコンテナ（スマホ縦持ち最適化：max-w-md） -->
+  <div class="w-full max-w-md px-3 pt-4 flex flex-col gap-4">
+
+    <!-- ヘッダー -->
+    <header class="bg-[#112240]/90 backdrop-blur border border-sky-500/30 rounded-2xl p-4 shadow-lg shadow-sky-950/50">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="inline-block text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 mb-1">
+            GEMINI BLUEPRINT SYSTEM v1.0
+          </span>
+          <h1 class="text-xl font-black tracking-tight text-white flex items-center gap-2">
+            <span>📐</span> STG青写真メーカー
+          </h1>
+        </div>
+        <button id="btnHelp" type="button" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-sky-500/20 text-xs font-bold transition active:scale-95">
+          遊び方？
+        </button>
+      </div>
+      <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+        指一本で落書きして「STG青写真」を出力！Geminiに貼るだけで、ドット絵清書された<strong class="text-sky-300">3分間・縦スクロールSTG</strong>が一発で完成します。
+      </p>
+    </header>
+
+    <!-- STEP 1: キャラクター＆アイテム作画エリア -->
+    <section class="bg-[#112240]/90 border border-sky-500/30 rounded-2xl p-3.5 shadow-lg flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-sky-300 flex items-center gap-1.5">
+          <span class="w-5 h-5 rounded-full bg-sky-500 text-slate-950 text-xs flex items-center justify-center font-black">1</span>
+          機体・敵・アイテムを描く
+        </h2>
+        <span id="slotDimensionBadge" class="text-[11px] font-mono text-slate-400 bg-slate-900/80 px-2 py-0.5 rounded-md border border-slate-700">
+          推奨: 上向き描画
+        </span>
+      </div>
+
+      <!-- 4スロット切り替えタブ -->
+      <div class="grid grid-cols-4 gap-1.5 bg-slate-950/60 p-1.5 rounded-xl border border-slate-800">
+        <button type="button" data-slot="player" class="slot-tab active flex flex-col items-center py-2 px-1 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950 shadow">
+          <span class="text-base leading-none mb-1">🚀</span>
+          <span>自機</span>
+          <span id="badge-player" class="mt-0.5 text-[9px] px-1.5 rounded-full bg-slate-950/20">手描き</span>
+        </button>
+        <button type="button" data-slot="enemy" class="slot-tab flex flex-col items-center py-2 px-1 rounded-lg text-xs font-bold transition text-slate-300 hover:bg-slate-800">
+          <span class="text-base leading-none mb-1">👾</span>
+          <span>ザコ敵</span>
+          <span id="badge-enemy" class="mt-0.5 text-[9px] px-1.5 rounded-full bg-slate-800 text-slate-400">手描き</span>
+        </button>
+        <button type="button" data-slot="boss" class="slot-tab flex flex-col items-center py-2 px-1 rounded-lg text-xs font-bold transition text-slate-300 hover:bg-slate-800">
+          <span class="text-base leading-none mb-1">💀</span>
+          <span>ボス</span>
+          <span id="badge-boss" class="mt-0.5 text-[9px] px-1.5 rounded-full bg-slate-800 text-slate-400">手描き</span>
+        </button>
+        <button type="button" data-slot="item" class="slot-tab flex flex-col items-center py-2 px-1 rounded-lg text-xs font-bold transition text-slate-300 hover:bg-slate-800">
+          <span class="text-base leading-none mb-1">💎</span>
+          <span>アイテム</span>
+          <span id="badge-item" class="mt-0.5 text-[9px] px-1.5 rounded-full bg-slate-800 text-slate-400">手描き</span>
+        </button>
+      </div>
+
+      <!-- スロット説明＆「AIにお任せ」トグル -->
+      <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-800">
+        <div class="text-xs">
+          <div id="slotTitle" class="font-bold text-white">🚀 自機（プレイヤー）</div>
+          <div id="slotHint" class="text-[11px] text-slate-400">上向きに描こう！タッチ中オート連射</div>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer select-none bg-slate-800 hover:bg-slate-750 px-2.5 py-1.5 rounded-lg border border-slate-700">
+          <input type="checkbox" id="toggleAutoAI" class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
+          <span class="text-xs font-bold text-amber-300">🎲 AIにお任せ</span>
+        </label>
+      </div>
+
+      <!-- キャンバス領域 -->
+      <div class="relative w-full aspect-square max-w-[300px] mx-auto rounded-2xl overflow-hidden border-2 border-sky-400/50 shadow-inner canvas-checker">
+        <canvas id="drawCanvas" width="240" height="240" class="w-full h-full block"></canvas>
+
+        <!-- 中央対称ガイドライン（ミラーON時表示） -->
+        <div id="mirrorGuide" class="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 border-l-2 border-dashed border-sky-500/60"></div>
+
+        <!-- 進行方向インジケーター -->
+        <div id="directionIndicator" class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 bg-slate-900/75 text-sky-300 text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-sm">
+          ▲ 上向き（進行方向）
+        </div>
+
+        <!-- 「AIにお任せ」選択中のオーバーレイ -->
+        <div id="autoOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
+          <span class="text-4xl mb-2">🤖✨</span>
+          <p class="text-sm font-extrabold text-amber-300">このスロットはAIにお任せ！</p>
+          <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+            他のスロットの画風や世界観に合わせて、<br>Geminiが自動でドット絵をデザインします。
+          </p>
+          <button type="button" id="btnCancelAuto" class="mt-3 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-600">
+            やっぱり自分で描く
+          </button>
+        </div>
+      </div>
+
+      <!-- ペイントツールバー（色・太さ・ミラー・Undo・クリア） -->
+      <div id="paintControls" class="flex flex-col gap-2.5">
+        <!-- カラーパレット -->
+        <div class="flex items-center justify-between gap-1 bg-slate-950/60 p-2 rounded-xl border border-slate-800">
+          <div id="colorPalette" class="flex items-center gap-1.5 flex-wrap">
+            <!-- JSでカラーボタン生成 -->
+          </div>
+          <!-- 消しゴムボタン -->
+          <button type="button" id="btnEraser" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 border border-slate-600 text-xs font-bold flex items-center gap-1 transition active:scale-95">
+            <span>🧽</span> 消す
+          </button>
+        </div>
+
+        <!-- 補助機能バー -->
+        <div class="grid grid-cols-4 gap-1.5">
+          <!-- ペンの太さ切り替え -->
+          <button type="button" id="btnBrushSize" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white flex items-center justify-center gap-1 active:scale-95">
+            <span id="brushDot" class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+            <span id="brushLabel">中太</span>
+          </button>
+
+          <!-- 左右対称ミラー描画 -->
+          <button type="button" id="btnMirror" class="py-2 px-2 rounded-xl bg-sky-500/20 border border-sky-400 text-xs font-bold text-sky-300 flex items-center justify-center gap-1 active:scale-95">
+            <span>🪞</span> 対称ON
+          </button>
+
+          <!-- 1手戻る（Undo） -->
+          <button type="button" id="btnUndo" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center justify-center gap-1 active:scale-95">
+            <span>↩️</span> 戻る
+          </button>
+
+          <!-- 全消去 -->
+          <button type="button" id="btnClear" class="py-2 px-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/60 border border-rose-700/50 text-xs font-bold text-rose-300 flex items-center justify-center gap-1 active:scale-95">
+            <span>🗑️</span> 全消去
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: 秘密のクリアメッセージ＆世界観設定 -->
+    <section class="bg-[#112240]/90 border border-sky-500/30 rounded-2xl p-3.5 shadow-lg flex flex-col gap-3">
+      <h2 class="text-sm font-extrabold text-sky-300 flex items-center gap-1.5">
+        <span class="w-5 h-5 rounded-full bg-sky-500 text-slate-950 text-xs flex items-center justify-center font-black">2</span>
+        クリアメッセージ＆世界観（任意）
+      </h2>
+
+      <div class="flex flex-col gap-2">
+        <div>
+          <label for="clearMessageInput" class="block text-xs font-bold text-slate-200 mb-1">
+            🏆 ボス撃破時のクリアメッセージ（任意）
+          </label>
+          <input
+            type="text"
+            id="clearMessageInput"
+            maxlength="80"
+            placeholder="例：クリアおめでとう！今度ラーメン奢るよ！"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-sky-400 focus:outline-none text-sm text-white placeholder-slate-500"
+          />
+          <p class="text-[10px] text-slate-400 mt-1">
+            ※友達に「STG青写真」を送って遊ばせ、最後に秘密のメッセージを見せることもできます。
+          </p>
+        </div>
+
+        <div>
+          <label for="themeNoteInput" class="block text-xs font-bold text-slate-200 mb-1">
+            🌌 ステージ背景・雰囲気メモ（任意）
+          </label>
+          <input
+            type="text"
+            id="themeNoteInput"
+            maxlength="60"
+            placeholder="例：宇宙空間 / サイバー都市 / お菓子の空（空欄ならAIお任せ）"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-sky-400 focus:outline-none text-xs text-white placeholder-slate-500"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: STG青写真 出力エリア -->
+    <section class="bg-[#112240]/90 border border-sky-400/50 rounded-2xl p-3.5 shadow-lg flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-sky-300 flex items-center gap-1.5">
+          <span class="w-5 h-5 rounded-full bg-sky-500 text-slate-950 text-xs flex items-center justify-center font-black">3</span>
+          STG青写真を出力する
+        </h2>
+        <span class="text-[10px] font-bold text-emerald-300 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-600/40">
+          3分間・3段階強化仕様
+        </span>
+      </div>
+
+      <!-- 実装仕様のサマリーバッジ -->
+      <div class="bg-slate-950/70 rounded-xl p-2.5 border border-slate-800 text-[11px] text-slate-300 space-y-1">
+        <div class="flex items-center gap-1.5">
+          <span class="text-sky-400 font-bold">● 操作:</span>
+          <span>タッチ中オート発射 ／ ダブルタップで電磁バリア</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-amber-400 font-bold">● 強化:</span>
+          <span>①上3方向 → ②上3+下1方向 → ③縦64×横4pxレーザー</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-rose-400 font-bold">● 敵編成:</span>
+          <span>ザコ4種 ＋ コア開閉（ガード/弱点）搭載ボス</span>
+        </div>
+      </div>
+
+      <!-- メインアクションボタン2種 -->
+      <div class="grid grid-cols-1 gap-2.5">
+        <button type="button" id="btnCopyPrompt" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black text-sm shadow-lg shadow-sky-900/50 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <span class="text-lg">📋</span>
+          <span>Gemini用「STG青写真呪文」をコピー</span>
+        </button>
+
+        <button type="button" id="btnDownloadJson" class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 font-extrabold text-xs flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <span class="text-base">💾</span>
+          <span>STG青写真ファイル（stg_blueprint.json）を保存</span>
+        </button>
+      </div>
+
+      <!-- 生成プロンプトの折りたたみプレビュー -->
+      <details class="group bg-slate-950/60 rounded-xl border border-slate-800">
+        <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-between select-none">
+          <span>🔍 生成される指示プロンプトの中身を見る</span>
+          <span class="group-open:rotate-180 transition-transform">▼</span>
+        </summary>
+        <div class="p-3 pt-0">
+          <textarea id="promptPreview" readonly rows="7" class="w-full bg-slate-900 text-[11px] font-mono text-slate-300 p-2.5 rounded-lg border border-slate-800 focus:outline-none leading-relaxed"></textarea>
+        </div>
+      </details>
+    </section>
+
+  </div>
+
+  <!-- 遊び方モーダル -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#112240] border border-sky-400/40 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+        <h3 class="font-black text-base text-white flex items-center gap-1.5">
+          <span>📐</span> STG青写真メーカーの使い方
+        </h3>
+        <button type="button" id="btnCloseHelp" class="text-slate-400 hover:text-white font-bold text-lg px-2">✕</button>
+      </div>
+      <ol class="text-xs text-slate-200 space-y-2.5 list-decimal list-inside leading-relaxed">
+        <li>
+          <strong class="text-sky-300">4つのパーツを描く：</strong><br>
+          「自機・ザコ敵・ボス・アイテム」を指で落書きします。面倒なパーツは<strong class="text-amber-300">「🎲 AIにお任せ」</strong>にチェックすればOK！
+        </li>
+        <li>
+          <strong class="text-sky-300">青写真を出力：</strong><br>
+          「呪文をコピー」を押すか、「stg_blueprint.json」を保存します。
+        </li>
+        <li>
+          <strong class="text-sky-300">Geminiに貼って起動！：</strong><br>
+          Geminiのチャット欄に貼り付け（またはJSONを添付して「実行して」と送信）すると、落書きがドット絵に清書され、その場で3分間のSTGが遊べます！
+        </li>
+        <li>
+          <strong class="text-sky-300">BGM標準内蔵（Colony Escort: 16-Bit Hybrid）：</strong><br>
+          デフォルトで暗号化BGMデータ（<code class="bg-slate-900 px-1 py-0.5 rounded text-sky-300">bgm.dat</code>）のURLが組み込まれているため、設定不要でBGM付きで遊べます。
+        </li>
+      </ol>
+      <button type="button" id="btnOkHelp" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs mt-2">
+        わかった！描いてみる
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * STG青写真メーカー メインロジック
+     * - 4スロット（player, enemy, boss, item）の独立キャンバス状態管理
+     * - 左右対称ミラー描画、Undo履歴、お任せトグル
+     * - Base64 PNG抽出とGemini専用プロンプト＆STG青写真JSON生成
+     */
+    (() => {
+      // スロット定義
+      const SLOTS = {
+        player: {
+          label: '🚀 自機（プレイヤー）',
+          hint: '上向きに描こう！タッチ中オート連射',
+          dirText: '▲ 上向き（進行方向）',
+          badgeText: '推奨: 上向き描画',
+          size: 240
+        },
+        enemy: {
+          label: '👾 ザコ敵（基本Type-A）',
+          hint: '下向きに描こう！AIが別に3種のザコも自動生成',
+          dirText: '▼ 下向き（攻撃方向）',
+          badgeText: '推奨: 下向き描画',
+          size: 240
+        },
+        boss: {
+          label: '💀 ステージボス',
+          hint: '2:20頃に降臨する巨大ボスを下向きに描こう！',
+          dirText: '▼ 下向き（ボス正面）',
+          badgeText: '大型64x64ドット化',
+          size: 240
+        },
+        item: {
+          label: '💎 パワーアイテム',
+          hint: '全3回出現！取るたびにショットが3段階進化',
+          dirText: '★ どの向きでもOK',
+          badgeText: '3段階パワーアップ',
+          size: 240
+        }
+      };
+
+      // カラーパレット定義（視認性の高いレトロ＆ビビッド配色）
+      const PALETTE = [
+        '#0f172a', // 黒・濃紺（輪郭線）
+        '#ef4444', // レッド
+        '#3b82f6', // ブルー
+        '#10b981', // エメラルド
+        '#f59e0b', // アンバー・黄
+        '#a855f7', // パープル
+        '#06b6d4', // シアン
+        '#f97316', // オレンジ
+        '#ffffff'  // ホワイト（ハイライト）
+      ];
+
+      const BRUSH_SIZES = [
+        { size: 4, label: '細め', dotClass: 'w-1.5 h-1.5' },
+        { size: 9, label: '中太', dotClass: 'w-2.5 h-2.5' },
+        { size: 16, label: '極太', dotClass: 'w-4 h-4' }
+      ];
+
+      // アプリケーション状態
+      const state = {
+        currentSlot: 'player',
+        color: '#0f172a',
+        isEraser: false,
+        brushIndex: 1,
+        mirror: true,
+        isDrawing: false,
+        lastX: 0,
+        lastY: 0,
+        // 各スロットのオフスクリーンキャンバスとUndo履歴・お任せ状態
+        slots: {}
+      };
+
+      // 初期化：各スロット用のオフスクリーンキャンバス作成
+      Object.keys(SLOTS).forEach((key) => {
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = SLOTS[key].size;
+        offCanvas.height = SLOTS[key].size;
+        state.slots[key] = {
+          canvas: offCanvas,
+          ctx: offCanvas.getContext('2d'),
+          history: [],
+          autoAI: false,
+          hasDrawn: false
+        };
+      });
+
+      // DOM要素取得
+      const drawCanvas = document.getElementById('drawCanvas');
+      const drawCtx = drawCanvas.getContext('2d');
+      const mirrorGuide = document.getElementById('mirrorGuide');
+      const directionIndicator = document.getElementById('directionIndicator');
+      const slotDimensionBadge = document.getElementById('slotDimensionBadge');
+      const slotTitle = document.getElementById('slotTitle');
+      const slotHint = document.getElementById('slotHint');
+      const toggleAutoAI = document.getElementById('toggleAutoAI');
+      const autoOverlay = document.getElementById('autoOverlay');
+      const paintControls = document.getElementById('paintControls');
+      const colorPaletteEl = document.getElementById('colorPalette');
+      const btnEraser = document.getElementById('btnEraser');
+      const btnBrushSize = document.getElementById('btnBrushSize');
+      const brushDot = document.getElementById('brushDot');
+      const brushLabel = document.getElementById('brushLabel');
+      const btnMirror = document.getElementById('btnMirror');
+      const btnUndo = document.getElementById('btnUndo');
+      const btnClear = document.getElementById('btnClear');
+      const clearMessageInput = document.getElementById('clearMessageInput');
+      const themeNoteInput = document.getElementById('themeNoteInput');
+      const promptPreview = document.getElementById('promptPreview');
+
+      // トースト通知関数（alert禁止対応）
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const bgClass =
+          type === 'success'
+            ? 'bg-emerald-600/95 border-emerald-300 text-white'
+            : type === 'warn'
+            ? 'bg-amber-600/95 border-amber-300 text-white'
+            : 'bg-sky-600/95 border-sky-300 text-white';
+
+        toast.className = `${bgClass} border px-4 py-2.5 rounded-xl shadow-xl text-xs font-extrabold tracking-wide text-center transition-all duration-300 transform translate-y-0 opacity-100`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2400);
+      }
+
+      // カラーパレットUI構築
+      function initPalette() {
+        colorPaletteEl.innerHTML = '';
+        PALETTE.forEach((hex) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'color-swatch w-6 h-6 rounded-full border-2 transition transform active:scale-90';
+          btn.style.backgroundColor = hex;
+          btn.dataset.color = hex;
+          btn.addEventListener('click', () => {
+            state.color = hex;
+            state.isEraser = false;
+            updateToolUI();
+          });
+          colorPaletteEl.appendChild(btn);
+        });
+        updateToolUI();
+      }
+
+      // ツール状態UIの同期
+      function updateToolUI() {
+        document.querySelectorAll('.color-swatch').forEach((btn) => {
+          const isSelected = !state.isEraser && btn.dataset.color === state.color;
+          btn.style.borderColor = isSelected ? '#38bdf8' : '#475569';
+          btn.style.transform = isSelected ? 'scale(1.18)' : 'scale(1)';
+        });
+
+        if (state.isEraser) {
+          btnEraser.className = 'px-2.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 border border-sky-300 text-xs font-black flex items-center gap-1 transition';
+        } else {
+          btnEraser.className = 'px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 border border-slate-600 text-xs font-bold flex items-center gap-1 transition';
+        }
+
+        const brush = BRUSH_SIZES[state.brushIndex];
+        brushDot.className = `inline-block rounded-full bg-sky-400 ${brush.dotClass}`;
+        brushLabel.textContent = brush.label;
+
+        if (state.mirror) {
+          btnMirror.className = 'py-2 px-2 rounded-xl bg-sky-500/20 border border-sky-400 text-xs font-bold text-sky-300 flex items-center justify-center gap-1';
+          btnMirror.innerHTML = '<span>🪞</span> 対称ON';
+          mirrorGuide.classList.remove('hidden');
+        } else {
+          btnMirror.className = 'py-2 px-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-400 flex items-center justify-center gap-1';
+          btnMirror.innerHTML = '<span>🪞</span> 対称OFF';
+          mirrorGuide.classList.add('hidden');
+        }
+      }
+
+      // 表示用キャンバスへ現在のスロット内容を転写
+      function renderCurrentSlotCanvas() {
+        const slotData = state.slots[state.currentSlot];
+        drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+        drawCtx.drawImage(slotData.canvas, 0, 0);
+      }
+
+      // スロット切り替え処理
+      function switchSlot(slotKey) {
+        state.currentSlot = slotKey;
+        const meta = SLOTS[slotKey];
+        const slotData = state.slots[slotKey];
+
+        // タブ見た目の更新
+        document.querySelectorAll('.slot-tab').forEach((tab) => {
+          const active = tab.dataset.slot === slotKey;
+          if (active) {
+            tab.className = 'slot-tab active flex flex-col items-center py-2 px-1 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950 shadow';
+          } else {
+            tab.className = 'slot-tab flex flex-col items-center py-2 px-1 rounded-lg text-xs font-bold transition text-slate-300 hover:bg-slate-800';
+          }
+        });
+
+        slotTitle.textContent = meta.label;
+        slotHint.textContent = meta.hint;
+        directionIndicator.textContent = meta.dirText;
+        slotDimensionBadge.textContent = meta.badgeText;
+
+        toggleAutoAI.checked = slotData.autoAI;
+        updateAutoOverlay();
+        renderCurrentSlotCanvas();
+      }
+
+      // お任せオーバーレイ＆バッジ更新
+      function updateAutoOverlay() {
+        const slotData = state.slots[state.currentSlot];
+        if (slotData.autoAI) {
+          autoOverlay.classList.remove('hidden');
+          paintControls.classList.add('opacity-40', 'pointer-events-none');
+        } else {
+          autoOverlay.classList.add('hidden');
+          paintControls.classList.remove('opacity-40', 'pointer-events-none');
+        }
+
+        // 全スロットのバッジ更新
+        Object.keys(SLOTS).forEach((key) => {
+          const badge = document.getElementById(`badge-${key}`);
+          const data = state.slots[key];
+          if (data.autoAI) {
+            badge.textContent = 'AIお任せ';
+            badge.className = 'mt-0.5 text-[9px] px-1.5 rounded-full bg-amber-400 text-slate-950 font-black';
+          } else if (data.hasDrawn) {
+            badge.textContent = '作画済✓';
+            badge.className = 'mt-0.5 text-[9px] px-1.5 rounded-full bg-emerald-400 text-slate-950 font-black';
+          } else {
+            badge.textContent = '手描き';
+            badge.className = 'mt-0.5 text-[9px] px-1.5 rounded-full bg-slate-950/30 text-current';
+          }
+        });
+
+        updatePromptPreview();
+      }
+
+      // Undo履歴に現在のスナップショットを保存
+      function pushHistory() {
+        const slotData = state.slots[state.currentSlot];
+        if (slotData.history.length >= 20) {
+          slotData.history.shift();
+        }
+        slotData.history.push(slotData.canvas.toDataURL());
+      }
+
+      // 座標変換（マウス・タッチ共通）
+      function getCanvasCoords(e) {
+        const rect = drawCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const scaleX = drawCanvas.width / rect.width;
+        const scaleY = drawCanvas.height / rect.height;
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      }
+
+      // 線の描画処理（ミラー対応）
+      function drawStroke(x1, y1, x2, y2) {
+        const slotData = state.slots[state.currentSlot];
+        const ctx = slotData.ctx;
+        const size = BRUSH_SIZES[state.brushIndex].size;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = size;
+
+        if (state.isEraser) {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.strokeStyle = 'rgba(0,0,0,1)';
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = state.color;
+        }
+
+        // 通常ストローク
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // 左右対称ミラーストローク
+        if (state.mirror) {
+          const w = drawCanvas.width;
+          ctx.beginPath();
+          ctx.moveTo(w - x1, y1);
+          ctx.lineTo(w - x2, y2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+        slotData.hasDrawn = true;
+        renderCurrentSlotCanvas();
+      }
+
+      // 描画開始・移動・終了イベント
+      function startDraw(e) {
+        if (state.slots[state.currentSlot].autoAI) return;
+        e.preventDefault();
+        pushHistory();
+        state.isDrawing = true;
+        const pos = getCanvasCoords(e);
+        state.lastX = pos.x;
+        state.lastY = pos.y;
+        drawStroke(pos.x, pos.y, pos.x + 0.1, pos.y + 0.1);
+      }
+
+      function moveDraw(e) {
+        if (!state.isDrawing) return;
+        e.preventDefault();
+        const pos = getCanvasCoords(e);
+        drawStroke(state.lastX, state.lastY, pos.x, pos.y);
+        state.lastX = pos.x;
+        state.lastY = pos.y;
+      }
+
+      function endDraw() {
+        if (!state.isDrawing) return;
+        state.isDrawing = false;
+        updateAutoOverlay();
+      }
+
+      // キャンバスのピクセルが実質空かどうか判定
+      function isCanvasBlank(canvas) {
+        const ctx = canvas.getContext('2d');
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (pixels[i] > 10) return false;
+        }
+        return true;
+      }
+
+      // 各スロットのBase64（またはAIお任せ指定）を取得
+      function getSlotPayload(key) {
+        const slotData = state.slots[key];
+        if (slotData.autoAI || isCanvasBlank(slotData.canvas)) {
+          return {
+            mode: 'AUTO_AI_GENERATE',
+            base64_png: null
+          };
+        }
+        return {
+          mode: 'USER_SKETCH_BASE64',
+          base64_png: slotData.canvas.toDataURL('image/png')
+        };
+      }
+
+      // Gemini専用「STG青写真」マスタープロンプト＆JSON構造の構築
+      function buildBlueprintData() {
+        const clearMsg = clearMessageInput.value.trim();
+        const themeNote = themeNoteInput.value.trim() || 'レトロアーケード宇宙・サイバー空間（AIにお任せ）';
+
+        return {
+          blueprint_version: '1.0',
+          title: 'STG青写真 - 1ステージ完結型縦スクロールSTG',
+          world_theme: themeNote,
+          clear_message: clearMsg,
+          sprites: {
+            player: getSlotPayload('player'),
+            enemy_type_a: getSlotPayload('enemy'),
+            boss: getSlotPayload('boss'),
+            power_item: getSlotPayload('item')
+          },
+          game_spec: {
+            duration_seconds: 180,
+            player_lives: 3,
+            controls: {
+              touch_drag: '指の移動に追従＋オートショット連射',
+              double_tap_or_click: '自機周囲に電磁バリア展開（無敵防御＋クールタイム制）'
+            },
+            powerup_progression: [
+              { stage: 0, timing: '開始時', weapon: '上方向オートショット' },
+              { stage: 1, timing: '約40秒経過時（1回目出現）', weapon: '上方向 3WAY（三方向ショット）' },
+              { stage: 2, timing: '約80秒経過時（2回目出現）', weapon: '上方向 3WAY ＋ 下方向 1WAY（背面迎撃ショット）' },
+              { stage: 3, timing: '約120秒経過時（3回目出現）', weapon: '上方向 パルスレーザー砲（縦64px×横4pxの細長い高威力ビームが1本ピュンと発射され、約0.45秒の間隔を空けて単発オート発射される仕様）' }
+            ],
+            enemy_roster: [
+              'Type-A（ユーザー描画ベース）：基本直進＆狙い撃ち弾',
+              'Type-B（AI新規ドット絵デザイン）：高速サイン波蛇行突撃',
+              'Type-C（AI新規ドット絵デザイン）：重装甲ホバリング＆3WAY拡散弾',
+              'Type-D（AI新規ドット絵デザイン）：画面端から自機後方へ回り込む奇襲型（下方向ショットが有効）'
+            ],
+            boss_battle_spec: {
+              spawn_invulnerability: '出現演出中およびHPゲージ充填完了までは完全無敵（登場前フライング被弾・瞬殺防止）',
+              core_cycle: '攻撃ポイント（発光コア）を設け、「一定時間ガード（コア閉鎖・ダメージ無効） ⇔ 一定時間コア開放（弱点露出・通常ダメージ有効）」をタイマーで確実に切り替える設計',
+              hit_reliability: 'コア解放フェーズ中は、パワーアイテム未取得の初期ショットを含むすべての自機弾・レーザーが確実にヒット判定されるよう、コアおよびボス中心部の有効当たり判定を十分に確保すること'
+            },
+            audio_spec: {
+              bgm_title: 'Colony Escort: 16-Bit Hybrid',
+              bgm_dat_url: 'https://siro-pj-tech.github.io/stg_blueprint_maker/bgm.dat',
+              bgm_decryption: 'mp3_to_dat.html互換のXOR復号処理（fetch失敗時はエラーを出さず無音フォールバック）',
+              se: 'Web Audio APIによるレトロシンセ効果音（ショット・レーザー・バリア・パワーアップ・爆発・クリアファンファーレ）'
+            }
+          }
+        };
+      }
+
+      // Geminiへ渡す完全指示プロンプト文字列の生成
+      function generateGeminiPrompt() {
+        const bp = buildBlueprintData();
+        const clearMsgInstruction = bp.clear_message
+          ? `ボス撃破後のリザルト画面の中央に、祝福演出とともに次のクリアメッセージを大きく表示してください：\n「${bp.clear_message}」`
+          : `ボス撃破後はスコア・撃破数・クリアタイムを表示する豪華なリザルト画面とリトライボタンを実装してください。`;
+
+        const formatSpriteDesc = (label, item, sizeHint) => {
+          if (item.mode === 'AUTO_AI_GENERATE') {
+            return `・${label}：【AIお任せ】他のスプライトの画風・世界観に合わせて、新規に${sizeHint}のレトロ風ドット絵スプライト（オフスクリーンCanvas描画配列）をデザインしてください。`;
+          }
+          return `・${label}：【手描きBase64データあり】下記のBase64画像のシルエット・配色・特徴を忠実に読み取り、${sizeHint}の本格レトロ風ドット絵スプライト（ピクセルアート）へ美しく清書してゲーム内に登場させてください。\n  DATA: ${item.base64_png}`;
+        };
+
+        return `あなたはプロのレトロアーケードゲーム開発者です。
+以下の『STG青写真』データをもとに、外部ライブラリを使わない単一のHTMLファイル（HTML + CSS + JavaScript）で、スマホ縦画面でもPCでも即座に遊べる**1ステージ完結型の縦スクロールシューティングゲーム**を作成してください。
+
+【1. 世界観・ビジュアル・ドット絵清書ルール】
+・世界観テーマ：${bp.world_theme}
+・手描きイラストのBase64データがあるパーツは、そのまま粗く引き伸ばすのではなく、その絵の特徴・色を活かした**シャープなドット絵（ピクセルアート）へ清書**して描画してください。
+${formatSpriteDesc('自機（プレイヤー）', bp.sprites.player, '24x24〜32x32ドット（上向き）')}
+${formatSpriteDesc('ザコ敵 Type-A（基本型）', bp.sprites.enemy_type_a, '24x24ドット（下向き）')}
+${formatSpriteDesc('ステージボス（2:20頃出現）', bp.sprites.boss, '64x64ドット（下向き・迫力ある造形）')}
+${formatSpriteDesc('パワーアイテム（計3回出現）', bp.sprites.power_item, '20x20ドット（視認性の高い発光演出付き）')}
+
+【2. ザコ敵4種バリエーション＆ステージボス戦の攻防設計】
+・上記の「ザコ敵 Type-A」に加え、同じ世界観・ドット絵テイストで**AIオリジナルデザインの別ザコ敵をさらに3種類（Type-B / Type-C / Type-D）作成**し、計4種類のザコ敵を登場させてください。
+  - Type-A（手描きベース）：編隊を組んで直進・単発弾を撃つ基本敵
+  - Type-B（AI追加①）：素早く左右にサイン波蛇行しながら突撃してくるスピード敵
+  - Type-C（AI追加②）：耐久力がやや高く、画面上部でホバリングして3WAY拡散弾を放つ重装甲敵
+  - Type-D（AI追加③）：画面端から自機の背後へ回り込む奇襲敵（2段階目強化の「下方向ショット」で撃破しやすい設計にする）
+・**ステージボスの無敵・コア弱点フェーズ設計（瞬殺防止＆確実な被弾判定）**：
+  - ボスは出現開始から定位置に停止し、上部HPゲージが0%→100%へ充填完了するまでは**完全無敵（登場前フライング被弾を完全に無効化）**にしてください。
+  - ボス本体に**「攻撃ポイント（発光コア）」**を設け、戦闘中はタイマー管理によって以下の2フェーズを約4〜5秒ごとに**確実に**交互に切り替えてください（状態遷移フラグがロックされて切り替えが止まらないよう厳密に制御すること）：
+    1. **ガードフェーズ（コア閉鎖）**：コアに装甲が閉じ、攻撃を弾き返す（ダメージ無効）。この間はボスの攻撃回避に専念。
+    2. **コア解放フェーズ（弱点露出）**：コアが赤く発光して露出。**パワーアイテムを1つも取っていない初期ショットであっても、3WAY・レーザーであっても、コア解放中は自機からの弾が確実にヒットしてダメージが入るよう、コア周辺の当たり判定領域を十分に大きく（ボス横幅の60%以上）設定し、被弾時の発光フィードバックを必ず描画すること。**
+
+【3. 3分間（180秒）のステージ進行と3段階パワーアップ仕様】
+・1ステージのプレイ時間は約3分間（0:00〜2:20が道中ウェーブ、2:20〜3:00がボス戦）。
+・パワーアイテムは道中で**合計3回**（約40秒・80秒・120秒時点）出現させ、取得するごとに自機のショットが以下の通り進化します：
+  - 初期状態：上方向オート連射
+  - 1回目取得：**上方向 3WAY（三方向ショット）**
+  - 2回目取得：**上方向 3WAY ＋ 下方向 1WAY（背面迎撃ショット追加）**
+  - 3回目取得：**上方向 パルスレーザー砲（サイズ：縦64px × 横4px の細長い高威力ビームが1本「ピュン！」と高速射出され、約0.45秒のインターバル［間］を空けて再び「ピュン！」と単発オート発射されるリズム。細かい弾の連射にはしないこと）**
+
+【4. 操作方法・ライフ・リザルト演出】
+・**操作（指一本完結）**：画面をタッチ／ドラッグ（またはマウス操作）している間、指の位置に追従して自機が移動し、現在の武装をオート連射します。
+・**電磁バリア**：画面を**ダブルタップ（またはダブルクリック）**すると、自機をぐるりと囲む円形の電磁バリアが一定時間展開され、敵弾や体当たりを無効化します（クールタイムゲージ表示あり）。
+・**残機とゲームオーバー**：敵または敵弾に被弾すると爆発エフェクトとともに撃沈し、**3回ミスでゲームオーバー**（即リトライボタン付き）。
+・**ボス撃破＆クリア演出**：${clearMsgInstruction}
+
+【5. サウンド仕様（Colony Escort: 16-Bit Hybrid ＋ Web Audio API SE）】
+・**BGM（Colony Escort: 16-Bit Hybrid）**：コード冒頭に \`const BGM_DAT_URL = "https://siro-pj-tech.github.io/stg_blueprint_maker/bgm.dat";\` を設定し、ゲーム開始（初回タッチ／スタート操作）時に \`fetch\` → \`mp3_to_dat.html\` 互換のXOR復号（ヘッダ8バイトスキップ＋鍵 \`[0x4E, 0x4F, 0x33, 0x44, 0xA7, 0x5C, 0x91, 0xE2, 0x19, 0x8B, 0xF0, 0x3A]\` および \`(i * 13) & 0xFF\` ）でBlob URL化してループ再生してください（※通信エラーやオフライン時は例外を握りつぶし、安全に無音で動作させること）。
+・**SE（効果音）**：ショット発射、レーザー照射（「ピュン！」という鋭いビーム音）、パワーアップ、電磁バリア展開、被弾爆発、ボス撃破、クリアファンファーレはすべて **Web Audio API** でレトロ電子音を生成して鳴らしてください。
+
+【6. 実装上の厳守事項（配列ループ破損・実行時エラー防止）】
+・ \`updateEnemyBullets\` や \`updateEnemies\` などの更新ループ内でプレイヤー被弾処理（ \`hitPlayer()\` 等）を呼び出し、画面上の敵弾配列や敵配列を空（ \`= []\` ）にリセットした直後は、**必ず \`break;\`（または \`return;\` ）を入れてそのループを即座に安全終了**させてください（空になった配列のインデックスを継続参照して \`Cannot read properties of undefined\` エラーになるのを防ぐため）。
+・配列要素の削除を伴う更新ループは逆順ループ（ \`for (let i = arr.length - 1; i >= 0; i--)\` ）を使用し、状態遷移後やゲームオーバー後は残存処理を実行しないガード節を徹底してください。
+
+コードは省略せず、そのままプレビューおよび単一HTML保存で完璧に動作する状態で出力してください。`;
+      }
+
+      // プレビュー欄の更新
+      function updatePromptPreview() {
+        promptPreview.value = generateGeminiPrompt();
+      }
+
+      // クリップボードコピー（iFrame安全フォールバック対応）
+      function copyTextToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast('📋 Gemini用「STG青写真呪文」をコピーしました！', 'success'),
+            () => fallbackCopy(text)
+          );
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-9999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+          document.execCommand('copy');
+          showToast('📋 Gemini用「STG青写真呪文」をコピーしました！', 'success');
+        } catch (err) {
+          showToast('コピーに失敗しました。下のプレビュー欄から手動コピーしてください', 'warn');
+        }
+        document.body.removeChild(textArea);
+      }
+
+      // STG青写真JSONファイルの保存
+      function downloadBlueprintJson() {
+        const payload = {
+          ...buildBlueprintData(),
+          gemini_master_prompt: generateGeminiPrompt()
+        };
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'stg_blueprint.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('💾 stg_blueprint.json を保存しました！', 'success');
+      }
+
+      // イベントリスナー登録
+      document.querySelectorAll('.slot-tab').forEach((tab) => {
+        tab.addEventListener('click', () => switchSlot(tab.dataset.slot));
+      });
+
+      toggleAutoAI.addEventListener('change', (e) => {
+        state.slots[state.currentSlot].autoAI = e.target.checked;
+        updateAutoOverlay();
+      });
+
+      document.getElementById('btnCancelAuto').addEventListener('click', () => {
+        state.slots[state.currentSlot].autoAI = false;
+        toggleAutoAI.checked = false;
+        updateAutoOverlay();
+      });
+
+      btnEraser.addEventListener('click', () => {
+        state.isEraser = !state.isEraser;
+        updateToolUI();
+      });
+
+      btnBrushSize.addEventListener('click', () => {
+        state.brushIndex = (state.brushIndex + 1) % BRUSH_SIZES.length;
+        updateToolUI();
+      });
+
+      btnMirror.addEventListener('click', () => {
+        state.mirror = !state.mirror;
+        updateToolUI();
+      });
+
+      btnUndo.addEventListener('click', () => {
+        const slotData = state.slots[state.currentSlot];
+        if (slotData.history.length === 0) {
+          showToast('これ以上戻せません', 'info');
+          return;
+        }
+        const prevUrl = slotData.history.pop();
+        const img = new Image();
+        img.onload = () => {
+          slotData.ctx.clearRect(0, 0, slotData.canvas.width, slotData.canvas.height);
+          slotData.ctx.drawImage(img, 0, 0);
+          slotData.hasDrawn = !isCanvasBlank(slotData.canvas);
+          renderCurrentSlotCanvas();
+          updateAutoOverlay();
+        };
+        img.src = prevUrl;
+      });
+
+      btnClear.addEventListener('click', () => {
+        const slotData = state.slots[state.currentSlot];
+        pushHistory();
+        slotData.ctx.clearRect(0, 0, slotData.canvas.width, slotData.canvas.height);
+        slotData.hasDrawn = false;
+        renderCurrentSlotCanvas();
+        updateAutoOverlay();
+        showToast('キャンバスをクリアしました', 'info');
+      });
+
+      // キャンバス描画イベント
+      drawCanvas.addEventListener('mousedown', startDraw);
+      drawCanvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+
+      drawCanvas.addEventListener('touchstart', startDraw, { passive: false });
+      drawCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+      window.addEventListener('touchend', endDraw);
+
+      // 入力欄リアルタイム反映
+      clearMessageInput.addEventListener('input', updatePromptPreview);
+      themeNoteInput.addEventListener('input', updatePromptPreview);
+
+      // 出力ボタン
+      document.getElementById('btnCopyPrompt').addEventListener('click', () => {
+        const promptText = generateGeminiPrompt();
+        copyTextToClipboard(promptText);
+      });
+
+      document.getElementById('btnDownloadJson').addEventListener('click', downloadBlueprintJson);
+
+      // ヘルプモーダル制御
+      const helpModal = document.getElementById('helpModal');
+      document.getElementById('btnHelp').addEventListener('click', () => helpModal.classList.remove('hidden'));
+      document.getElementById('btnCloseHelp').addEventListener('click', () => helpModal.classList.add('hidden'));
+      document.getElementById('btnOkHelp').addEventListener('click', () => helpModal.classList.add('hidden'));
+
+      // 初期起動セットアップ
+      initPalette();
+      switchSlot('player');
+      updatePromptPreview();
+    })();
+  </script>
+</body>
+</html>
