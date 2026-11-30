@@ -32,13 +32,15 @@
 
 1. ブラウザで `https://siro-pj-tech.github.io/stg_blueprint_maker/index.html`を開きます。
 2. 4つのスロット（自機・ザコ敵・ボス・アイテム）に指やマウスで絵を描きます（一部または全部を「AIにお任せ」にしてもOK）。
-3. 必要に応じて「クリアメッセージ」や「ステージ背景メモ」を入力します。
-4. **「📋 Gemini用『STG青写真呪文』をコピー」** を押すか、**「💾 STG青写真ファイル（stg_blueprint.json）を保存」** を押します。
-5. **Gemini** のチャット欄にCanvasを有効にしてコピーした呪文を貼り付けて送信（または `stg_blueprint.json` を添付して「実行して」と送信）すると、Canvasプレビュー上で即座にゲームが起動します！
+3. 正体メモとは描いた絵を文字で伝える方法です。簡単な絵でもテキスト情報を加えればGeminiがよしなに解釈して清書してくれます。
+4. 必要に応じて「クリアメッセージ」や「ステージ背景メモ」を入力します。これでオリジナリティが増します。
+5. **「📋 Gemini用『STG青写真呪文』をコピー」** を押すか、**「💾 STG青写真ファイル（stg_blueprint.json）を保存」** を押します。
+6. **Gemini** のチャット欄にCanvasを有効にしてコピーした呪文を貼り付けて送信（または `stg_blueprint.json` を添付して「実行して」と送信）すると、Canvasプレビュー上で即座にゲームが起動します！
+7. でもこのゲームは未完成。Geminiに追加したい機能や修正を伝えて、貴方の理想のシューティング・ゲームを作ってください。
 
 ---
 
-##　サンプルゲーム（このジェネレーターで作りました。制作はGeminiで行うので、毎回ちょっとずつ違った動きやUIになります）
+##　サンプルゲーム（このジェネレーターで作りました。ゲーム本体の制作はGeminiで行うので、何度か修正しましたが毎回ちょっとずつ違った動きやUIになります）
 
 [CYBER UFO VS BAT LOAD（Gemini Neon）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(1).html)
 
@@ -46,13 +48,14 @@
 
 [SEA BATTLE STG（Claude Sonnet5.5）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(3).html)
 
+※Claudeは画像生成できないので、プロンプトを作ってもらってNanobanana2.1で制作したものを使用しています。
 ---
 
 ## 📁 リポジトリ構成
 
 ```text
 stg_blueprint_maker/
-├── stg_blueprint_maker.html   # STG青写真メーカー本体（単一HTML）
+├── index.html                 # STG青写真メーカー本体（単一HTML）
 ├── sample(1).html             # CYBER UFO VS BAT LOAD（サンプルゲーム1）
 ├── sample(2).html             # EIGHT CROWNS（サンプルゲーム2）
 ├── sample(3).html             # SEA BATTLE STG（サンプルゲーム3）
