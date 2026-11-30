@@ -1,2290 +1,2190 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CYBER STARDUST - Retro Arcade STG</title>
-  <style>
-    /* ベースリセット・画面全体ロック（モバイル縦画面での誤スクロール防止） */
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-    }
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #05070e;
-      font-family: 'Courier New', Courier, monospace, sans-serif;
-      color: #e0f7ff;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-    /* ゲーム筐体コンテナ（スマホ縦画面は全画面、PCは縦型アーケード比率で中央表示） */
-    #game-wrapper {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      max-width: 480px;
-      max-height: 854px;
-      background: #070b19;
-      box-shadow: 0 0 32px rgba(0, 229, 255, 0.25), inset 0 0 12px rgba(0, 229, 255, 0.15);
-      border: 1px solid rgba(0, 229, 255, 0.3);
-      overflow: hidden;
-      touch-action: none;
-    }
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
-    }
-    /* ブラウン管スキャンライン風オーバーレイ */
-    .scanlines {
-      pointer-events: none;
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        rgba(18, 16, 16, 0) 50%,
-        rgba(0, 0, 0, 0.22) 50%
-      );
-      background-size: 100% 4px;
-      z-index: 5;
-    }
-    /* 各種UIオーバーレイ（タイトル・リザルト・ゲームオーバー） */
-    .overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 10;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 24px;
-      background: rgba(5, 8, 20, 0.84);
-      backdrop-filter: blur(3px);
-      text-align: center;
-      transition: opacity 0.25s ease;
-    }
-    .overlay.hidden {
-      display: none;
-    }
-    .arcade-title {
-      font-size: 2.1rem;
-      font-weight: 900;
-      letter-spacing: 3px;
-      line-height: 1.2;
-      color: #00f0ff;
-      text-shadow: 0 0 10px #00f0ff, 0 0 24px #0066ff, 3px 3px 0px #ff0055;
-      margin-bottom: 10px;
-    }
-    .arcade-sub {
-      font-size: 0.85rem;
-      color: #8be9fd;
-      letter-spacing: 2px;
-      margin-bottom: 24px;
-    }
-    .how-to-box {
-      width: 100%;
-      background: rgba(12, 22, 48, 0.9);
-      border: 1px solid #00b8d4;
-      border-radius: 8px;
-      padding: 14px 16px;
-      margin-bottom: 24px;
-      text-align: left;
-      font-size: 0.82rem;
-      line-height: 1.65;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-    }
-    .how-to-box h3 {
-      color: #ffea00;
-      font-size: 0.9rem;
-      margin-bottom: 6px;
-      border-bottom: 1px dashed rgba(255, 234, 0, 0.4);
-      padding-bottom: 4px;
-    }
-    .badge {
-      display: inline-block;
-      background: #004d66;
-      color: #00f0ff;
-      border: 1px solid #00f0ff;
-      border-radius: 4px;
-      padding: 1px 6px;
-      font-size: 0.75rem;
-      font-weight: bold;
-      margin-right: 4px;
-    }
-    .arcade-btn {
-      cursor: pointer;
-      background: linear-gradient(180deg, #00e5ff 0%, #0077ff 100%);
-      color: #030712;
-      font-family: inherit;
-      font-size: 1.15rem;
-      font-weight: 900;
-      letter-spacing: 2px;
-      padding: 14px 36px;
-      border: 2px solid #ffffff;
-      border-radius: 999px;
-      box-shadow: 0 0 18px rgba(0, 229, 255, 0.7), 0 5px 0 #003c8f;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
-    }
-    .arcade-btn:active {
-      transform: translateY(4px);
-      box-shadow: 0 0 10px rgba(0, 229, 255, 0.5), 0 1px 0 #003c8f;
-    }
-    .arcade-btn.danger {
-      background: linear-gradient(180deg, #ff5252 0%, #c51162 100%);
-      color: #ffffff;
-      box-shadow: 0 0 18px rgba(255, 23, 68, 0.7), 0 5px 0 #7f0036;
-    }
-    .result-card {
-      width: 100%;
-      background: rgba(10, 18, 40, 0.94);
-      border: 2px solid #ffea00;
-      border-radius: 10px;
-      padding: 18px;
-      margin-bottom: 24px;
-      box-shadow: 0 0 24px rgba(255, 234, 0, 0.25);
-    }
-    .result-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 8px 4px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-      font-size: 0.95rem;
-    }
-    .result-row:last-child {
-      border-bottom: none;
-    }
-    .result-val {
-      color: #ffea00;
-      font-weight: bold;
-      font-size: 1.05rem;
-    }
-    /* サウンドミュートトグルボタン */
-    #mute-btn {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      z-index: 20;
-      background: rgba(8, 16, 36, 0.8);
-      border: 1px solid #00e5ff;
-      color: #00e5ff;
-      border-radius: 6px;
-      padding: 5px 9px;
-      font-size: 0.75rem;
-      font-weight: bold;
-      cursor: pointer;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>EIGHT CROWNS - 将棋八大タイトル縦スクロールSTG</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background-color: #0d0a07;
+    color: #f8f0dc;
+    font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #game-wrapper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 500px;
+    max-height: 900px;
+    background: #1a120b;
+    box-shadow: 0 0 30px rgba(212, 175, 55, 0.35);
+    border-left: 2px solid #5c3d1e;
+    border-right: 2px solid #5c3d1e;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+  #sound-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 30;
+    background: rgba(34, 22, 12, 0.85);
+    color: #ffd700;
+    border: 2px solid #d4af37;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    transition: transform 0.1s, background 0.2s;
+  }
+  #sound-btn:active {
+    transform: scale(0.94);
+  }
+  .overlay-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 20px;
+    background: radial-gradient(circle at center, rgba(36, 24, 14, 0.88) 0%, rgba(12, 8, 5, 0.96) 100%);
+    transition: opacity 0.3s;
+  }
+  .hidden {
+    display: none !important;
+  }
+  .title-badge {
+    background: linear-gradient(180deg, #ffd700 0%, #b8860b 100%);
+    color: #1a0f00;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-bottom: 10px;
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.5);
+  }
+  .game-title {
+    font-size: clamp(28px, 7vw, 40px);
+    font-weight: 900;
+    line-height: 1.2;
+    color: #fff5d6;
+    text-shadow: 0 3px 0 #7a4b12, 0 0 20px rgba(255, 200, 50, 0.7);
+    margin-bottom: 6px;
+  }
+  .game-subtitle {
+    font-size: 13px;
+    color: #e6c570;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+  .titles-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    max-width: 360px;
+    margin-bottom: 18px;
+  }
+  .title-chip {
+    background: rgba(92, 61, 30, 0.65);
+    border: 1px solid #c99e38;
+    color: #ffe89e;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .sprite-showcase {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid #6b4923;
+    border-radius: 12px;
+    padding: 10px 16px;
+    margin-bottom: 18px;
+  }
+  .showcase-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 11px;
+    color: #d9c398;
+  }
+  .showcase-item canvas {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 4px;
+  }
+  .manual-box {
+    background: rgba(28, 19, 11, 0.85);
+    border: 1px solid #75522b;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #eadbc0;
+    max-width: 380px;
+    margin-bottom: 20px;
+    text-align: left;
+  }
+  .manual-box strong {
+    color: #ffd700;
+  }
+  .arcade-btn {
+    background: linear-gradient(180deg, #ffdf4d 0%, #d49415 50%, #9e6706 100%);
+    color: #1c0e00;
+    border: 3px solid #fff3b0;
+    border-radius: 12px;
+    padding: 14px 36px;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #593600, 0 8px 20px rgba(255, 200, 0, 0.45);
+    transition: transform 0.1s, filter 0.15s;
+  }
+  .arcade-btn:hover {
+    filter: brightness(1.08);
+  }
+  .arcade-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #593600, 0 3px 10px rgba(255, 200, 0, 0.4);
+  }
+  .result-box {
+    background: linear-gradient(180deg, rgba(48, 32, 16, 0.94) 0%, rgba(22, 14, 7, 0.97) 100%);
+    border: 3px solid #ffd700;
+    border-radius: 16px;
+    padding: 22px 18px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 0 35px rgba(255, 215, 0, 0.5);
+    margin-bottom: 20px;
+  }
+  .clear-banner {
+    font-size: clamp(26px, 6.5vw, 34px);
+    font-weight: 900;
+    color: #ffd700;
+    text-shadow: 0 2px 0 #704200, 0 0 18px rgba(255, 220, 60, 0.8);
+    margin-bottom: 12px;
+  }
+  .custom-message {
+    font-size: clamp(18px, 4.8vw, 23px);
+    font-weight: 900;
+    line-height: 1.5;
+    color: #ffffff;
+    background: linear-gradient(90deg, rgba(212,175,55,0.25), rgba(255,215,0,0.45), rgba(212,175,55,0.25));
+    border-top: 2px solid #ffd700;
+    border-bottom: 2px solid #ffd700;
+    padding: 14px 10px;
+    margin: 14px 0;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  }
+  .score-summary {
+    font-size: 16px;
+    font-weight: bold;
+    color: #ffe8a3;
+    margin-top: 8px;
+  }
+  .gameover-banner {
+    font-size: clamp(30px, 7vw, 40px);
+    font-weight: 900;
+    color: #ff5252;
+    text-shadow: 0 3px 0 #590000, 0 0 18px rgba(255, 60, 60, 0.7);
+    margin-bottom: 12px;
+  }
+</style>
 </head>
 <body>
-  <div id="game-wrapper">
-    <canvas id="gameCanvas"></canvas>
-    <div class="scanlines"></div>
-    <button id="mute-btn" type="button">SND: ON</button>
+<div id="game-wrapper">
+  <button id="sound-btn" aria-label="サウンド切替">🔊 SOUND: ON</button>
+  <canvas id="gameCanvas"></canvas>
 
-    <!-- タイトル画面 -->
-    <div id="title-screen" class="overlay">
-      <div class="arcade-title">CYBER<br>STARDUST</div>
-      <div class="arcade-sub">1-STAGE VERTICAL ARCADE STG</div>
-      <div class="how-to-box">
-        <h3>MISSION BRIEFING</h3>
-        <div><span class="badge">移動・射撃</span> 画面タッチ/ドラッグで追従＆オート連射</div>
-        <div><span class="badge">電磁バリア</span> <b>ダブルタップ</b>で無敵バリア展開</div>
-        <div><span class="badge">武装強化</span> 道中3回の[P]アイテムで進化<br>
-          　Lv1: 3WAY → Lv2: +背面弾 → Lv3: パルスレーザー</div>
-        <div><span class="badge">BOSS戦</span> 02:20出現！赤い発光コア露出時に狙い撃て</div>
-      </div>
-      <button id="start-btn" class="arcade-btn" type="button">GAME START</button>
+  <!-- タイトル画面 -->
+  <div id="title-screen" class="overlay-screen">
+    <div class="title-badge">SHOGI EIGHT TITLES ARCADE</div>
+    <h1 class="game-title">王将昇龍伝<br><span style="font-size:0.62em; color:#ffd700;">- EIGHT CROWNS STG -</span></h1>
+    <p class="game-subtitle">将棋界の八大タイトルを制覇せよ！</p>
+    <div class="titles-bar">
+      <span class="title-chip">竜王</span>
+      <span class="title-chip">名人</span>
+      <span class="title-chip">叡王</span>
+      <span class="title-chip">王位</span>
+      <span class="title-chip">王座</span>
+      <span class="title-chip">棋聖</span>
+      <span class="title-chip">棋王</span>
+      <span class="title-chip">王将</span>
     </div>
-
-    <!-- ゲームオーバー画面 -->
-    <div id="gameover-screen" class="overlay hidden">
-      <div class="arcade-title" style="color:#ff3d71; text-shadow:0 0 14px #ff3d71;">GAME OVER</div>
-      <div class="arcade-sub">SHIP DESTROYED IN ACTION</div>
-      <div class="result-card" style="border-color:#ff3d71;">
-        <div class="result-row"><span>FINAL SCORE</span><span id="go-score" class="result-val">0</span></div>
-        <div class="result-row"><span>DESTROYED</span><span id="go-kills" class="result-val">0</span></div>
-        <div class="result-row"><span>SURVIVED TIME</span><span id="go-time" class="result-val">00:00</span></div>
-      </div>
-      <button id="retry-go-btn" class="arcade-btn danger" type="button">RETRY MISSION</button>
+    <div class="sprite-showcase">
+      <div class="showcase-item"><canvas id="prev-player" width="28" height="28"></canvas><span>自機:王将</span></div>
+      <div class="showcase-item"><canvas id="prev-item" width="20" height="20"></canvas><span>湯呑茶</span></div>
+      <div class="showcase-item"><canvas id="prev-enemyA" width="24" height="24"></canvas><span>歩兵</span></div>
+      <div class="showcase-item"><canvas id="prev-boss" width="64" height="64"></canvas><span>八冠王</span></div>
     </div>
-
-    <!-- ステージクリアリザルト画面 -->
-    <div id="clear-screen" class="overlay hidden">
-      <div class="arcade-title" style="color:#ffea00; text-shadow:0 0 16px #ffea00, 3px 3px 0 #ff3d00;">STAGE CLEAR!</div>
-      <div class="arcade-sub">CORE FORTRESS DESTROYED</div>
-      <div class="result-card">
-        <div class="result-row"><span>TOTAL SCORE</span><span id="cl-score" class="result-val">0</span></div>
-        <div class="result-row"><span>ENEMIES DESTROYED</span><span id="cl-kills" class="result-val">0</span></div>
-        <div class="result-row"><span>CLEAR TIME</span><span id="cl-time" class="result-val">00:00</span></div>
-        <div class="result-row"><span>LIFE BONUS</span><span id="cl-bonus" class="result-val">+0</span></div>
-      </div>
-      <button id="retry-cl-btn" class="arcade-btn" type="button">PLAY AGAIN</button>
+    <div class="manual-box">
+      ・<strong>移動＆攻撃</strong>：画面タッチ／ドラッグ（PCはマウス移動）で自機操作＆自動連射<br>
+      ・<strong>電磁バリア</strong>：画面を<strong>ダブルタップ</strong>（ダブルクリック）で無敵バリア展開！<br>
+      ・<strong>湯呑パワーUP</strong>：全3回出現（3WAY → 背面撃ち → 高出力パルスレーザー）<br>
+      ・<strong>決戦</strong>：2分20秒頃にステージボス「プロ棋士（八冠王）」出現！
     </div>
+    <button id="start-btn" class="arcade-btn">対局開始 (START)</button>
   </div>
 
-  <script>
-    /**
-     * ============================================================================
-     * 1. BGM設定定数（GitHubのBGM.datのRaw URLをここに貼り付けて使用）
-     * ============================================================================
-     */
-    const BGM_DAT_URL = "https://siro-pj-tech.github.io/stg_blueprint_maker/bgm.dat";
+  <!-- ゲームオーバー画面 -->
+  <div id="gameover-screen" class="overlay-screen hidden">
+    <div class="result-box" style="border-color:#ff5252;">
+      <div class="gameover-banner">投了… GAME OVER</div>
+      <p style="color:#e0c8a8; font-size:14px; margin-bottom:10px;">王将が討ち取られてしまった！</p>
+      <div class="score-summary" id="go-score">SCORE: 0</div>
+      <div class="score-summary" id="go-time" style="font-size:13px; color:#bfa882;">到達時間: 00:00</div>
+    </div>
+    <button id="retry-btn" class="arcade-btn">再対局 (RETRY)</button>
+  </div>
 
-    /**
-     * ============================================================================
-     * 2. サウンドエンジン（BGM.dat XOR復号再生 ＋ Web Audio API レトロSE）
-     * ============================================================================
-     */
-    class SoundSystem {
-      constructor() {
-        this.ctx = null;
-        this.muted = false;
-        this.bgmBuffer = null;
-        this.bgmSource = null;
-        this.bgmGain = null;
-        this.isBgmPlaying = false;
-        this.bgmLoaded = false;
-        this.bgmLoading = false;
-      }
+  <!-- クリアリザルト画面 -->
+  <div id="clear-screen" class="overlay-screen hidden">
+    <div class="result-box">
+      <div class="title-badge">八大タイトル完全制覇！</div>
+      <div class="clear-banner">STAGE CLEAR!!</div>
+      <div class="custom-message">ジェミナイと一緒に、カスタマイズして唯一無二のゲームを作って下さい</div>
+      <div class="score-summary" id="clear-score">FINAL SCORE: 0</div>
+      <div class="score-summary" id="clear-bonus" style="font-size:13px; color:#8ef59b;">残機ボーナス加算済！</div>
+    </div>
+    <button id="clear-retry-btn" class="arcade-btn">もう一度遊ぶ</button>
+  </div>
+</div>
 
-      initContext() {
-        if (!this.ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) {
-            this.ctx = new AudioCtx();
-            this.bgmGain = this.ctx.createGain();
-            this.bgmGain.gain.value = 0.42;
-            this.bgmGain.connect(this.ctx.destination);
-          }
-        }
-        if (this.ctx && this.ctx.state === "suspended") {
-          this.ctx.resume().catch(() => {});
-        }
-      }
+<script>
+// ============================================================================
+// 1. BGM復号＆サウンドエンジン定義（仕様厳守）
+// ============================================================================
+const BGM_DAT_URL = "https://siro-pj-tech.github.io/stg_blueprint_maker/bgm.dat";
+const SECRET_KEY = [0x4E, 0x4F, 0x33, 0x44, 0xA7, 0x5C, 0x91, 0xE2, 0x19, 0x8B, 0xF0, 0x3A];
 
-      toggleMute() {
-        this.muted = !this.muted;
-        if (this.bgmGain) {
-          this.bgmGain.gain.value = this.muted ? 0 : 0.42;
-        }
-        return this.muted;
-      }
+class SoundManager {
+  constructor() {
+    this.enabled = true;
+    this.audioCtx = null;
+    this.bgmAudio = null;
+    this.bgmBlobUrl = null;
+    this.bgmLoaded = false;
+    this.bgmLoading = false;
+  }
 
-      // mp3_to_dat.html 形式の暗号化BGM.datをfetchしXOR復号してデコード
-      async loadAndPlayBgm() {
-        this.initContext();
-        if (!this.ctx) return;
-
-        // URL未設定チェック
-        if (!BGM_DAT_URL || BGM_DAT_URL.includes("ここにGitHub") || !BGM_DAT_URL.startsWith("http")) {
-          return;
-        }
-
-        if (this.bgmLoaded && this.bgmBuffer) {
-          this.startBgmLoop();
-          return;
-        }
-
-        if (this.bgmLoading) return;
-        this.bgmLoading = true;
-
-        try {
-          const res = await fetch(BGM_DAT_URL);
-          if (!res.ok) throw new Error("BGM fetch failed");
-          const arrayBuf = await res.arrayBuffer();
-          const bytes = new Uint8Array(arrayBuf);
-
-          // mp3_to_dat標準仕様のXOR復号（先頭ヘッダ確認・XORキー復号）
-          // 一般的なmp3_to_dat形式: 固定キー(0x5A または 0xAA 等)やヘッダ付きXORを自動判定復号
-          let decrypted = new Uint8Array(bytes.length);
-          // まず0x5Aキーで復号してMP3マジックバイト(ID3 または 0xFF 0xFB/0xF3/0xF2)を検査
-          const candidateKeys = [0x5A, 0xAA, 0xFF, 0x77, 0x33, 0xC3];
-          let matched = false;
-
-          for (const key of candidateKeys) {
-            for (let i = 0; i < bytes.length; i++) {
-              decrypted[i] = bytes[i] ^ key;
-            }
-            // ID3タグ("ID3") または MPEGフレーム同期ビット(0xFF 0xE0)チェック
-            if (
-              (decrypted[0] === 0x49 && decrypted[1] === 0x44 && decrypted[2] === 0x33) ||
-              (decrypted[0] === 0xff && (decrypted[1] & 0xe0) === 0xe0)
-            ) {
-              matched = true;
-              break;
-            }
-          }
-
-          // ヘッダ8バイトにキー埋め込み形式の場合のフォールバック
-          if (!matched && bytes.length > 8) {
-            const embeddedKey = bytes[0];
-            const sliced = new Uint8Array(bytes.length - 8);
-            for (let i = 8; i < bytes.length; i++) {
-              sliced[i - 8] = bytes[i] ^ embeddedKey;
-            }
-            decrypted = sliced;
-          }
-
-          const audioBuffer = await this.ctx.decodeAudioData(decrypted.buffer.slice(0));
-          this.bgmBuffer = audioBuffer;
-          this.bgmLoaded = true;
-          this.startBgmLoop();
-        } catch (err) {
-          // 読み込み失敗・URL未設定時はエラーを出さず安全に無音動作
-          this.bgmLoaded = false;
-        } finally {
-          this.bgmLoading = false;
-        }
-      }
-
-      startBgmLoop() {
-        if (!this.ctx || !this.bgmBuffer) return;
-        this.stopBgm();
-        try {
-          this.bgmSource = this.ctx.createBufferSource();
-          this.bgmSource.buffer = this.bgmBuffer;
-          this.bgmSource.loop = true;
-          this.bgmSource.connect(this.bgmGain);
-          this.bgmSource.start(0);
-          this.isBgmPlaying = true;
-        } catch (e) {}
-      }
-
-      stopBgm() {
-        if (this.bgmSource) {
-          try {
-            this.bgmSource.stop();
-            this.bgmSource.disconnect();
-          } catch (e) {}
-          this.bgmSource = null;
-        }
-        this.isBgmPlaying = false;
-      }
-
-      // レトロ電子音SEジェネレーター
-      playSE(type) {
-        if (this.muted) return;
-        this.initContext();
-        if (!this.ctx) return;
-
-        const now = this.ctx.currentTime;
-
-        if (type === "shoot") {
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = "square";
-          osc.frequency.setValueAtTime(880, now);
-          osc.frequency.exponentialRampToValueAtTime(220, now + 0.055);
-          gain.gain.setValueAtTime(0.06, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.06);
-        } else if (type === "laser") {
-          // 「ピュン！」という鋭いパルスレーザー音
-          const osc = this.ctx.createOscillator();
-          const osc2 = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = "sawtooth";
-          osc2.type = "sine";
-          osc.frequency.setValueAtTime(2400, now);
-          osc.frequency.exponentialRampToValueAtTime(190, now + 0.16);
-          osc2.frequency.setValueAtTime(3200, now);
-          osc2.frequency.exponentialRampToValueAtTime(300, now + 0.16);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-          osc.connect(gain);
-          osc2.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc2.start(now);
-          osc.stop(now + 0.17);
-          osc2.stop(now + 0.17);
-        } else if (type === "powerup") {
-          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-          notes.forEach((freq, idx) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = "square";
-            const t = now + idx * 0.055;
-            osc.frequency.setValueAtTime(freq, t);
-            gain.gain.setValueAtTime(0.1, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.095);
-          });
-        } else if (type === "barrier") {
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(280, now);
-          osc.frequency.linearRampToValueAtTime(920, now + 0.18);
-          osc.frequency.linearRampToValueAtTime(640, now + 0.35);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.37);
-        } else if (type === "guard") {
-          // 装甲に弾かれた金属音
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(1450, now);
-          osc.frequency.exponentialRampToValueAtTime(980, now + 0.04);
-          gain.gain.setValueAtTime(0.07, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.05);
-        } else if (type === "hit") {
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = "sawtooth";
-          osc.frequency.setValueAtTime(320, now);
-          osc.frequency.exponentialRampToValueAtTime(90, now + 0.07);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.08);
-        } else if (type === "explosion" || type === "boss_explosion") {
-          const dur = type === "boss_explosion" ? 1.1 : 0.32;
-          const bufferSize = Math.floor(this.ctx.sampleRate * dur);
-          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-          const data = buffer.getChannelData(0);
-          for (let i = 0; i < bufferSize; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
-          }
-          const noise = this.ctx.createBufferSource();
-          noise.buffer = buffer;
-
-          const filter = this.ctx.createBiquadFilter();
-          filter.type = "lowpass";
-          filter.frequency.setValueAtTime(type === "boss_explosion" ? 650 : 900, now);
-          filter.frequency.exponentialRampToValueAtTime(80, now + dur);
-
-          const gain = this.ctx.createGain();
-          gain.gain.setValueAtTime(type === "boss_explosion" ? 0.28 : 0.16, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-          noise.connect(filter);
-          filter.connect(gain);
-          gain.connect(this.ctx.destination);
-          noise.start(now);
-        } else if (type === "clear") {
-          const fanfare = [
-            { f: 523.25, t: 0.0, d: 0.12 },
-            { f: 659.25, t: 0.13, d: 0.12 },
-            { f: 783.99, t: 0.26, d: 0.12 },
-            { f: 1046.5, t: 0.40, d: 0.25 },
-            { f: 783.99, t: 0.68, d: 0.14 },
-            { f: 1046.5, t: 0.85, d: 0.55 }
-          ];
-          fanfare.forEach((n) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = "square";
-            osc.frequency.setValueAtTime(n.f, now + n.t);
-            gain.gain.setValueAtTime(0.12, now + n.t);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now + n.t);
-            osc.stop(now + n.t + n.d + 0.02);
-          });
-        }
+  initAudioCtx() {
+    if (!this.audioCtx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.audioCtx = new AudioCtx();
       }
     }
-
-    const sound = new SoundSystem();
-
-    /**
-     * ============================================================================
-     * 3. ドット絵（ピクセルアート）清書スプライト生成システム
-     *    手描きイラストの特徴・シルエット・配色をシャープなドット絵へ清書
-     * ============================================================================
-     */
-    const Sprites = {};
-
-    function createPixelSprite(width, height, drawFn) {
-      const c = document.createElement("canvas");
-      c.width = width;
-      c.height = height;
-      const g = c.getContext("2d");
-      g.imageSmoothingEnabled = false;
-      drawFn(g, width, height);
-      return c;
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
     }
+  }
 
-    function buildAllSprites() {
-      // 1) 自機（28x28ドット・上向き：鋭い白銀デルタ機体・青キャノピー・赤翼端フィン・双発バーニア）
-      Sprites.player = createPixelSprite(28, 28, (g) => {
-        const px = (x, y, col) => {
-          g.fillStyle = col;
-          g.fillRect(x, y, 1, 1);
-        };
-        const mirrorPx = (x, y, col) => {
-          px(x, y, col);
-          px(27 - x, y, col);
-        };
-
-        // 機首ノーズコーン（赤・白）
-        mirrorPx(13, 1, "#ff2a55");
-        mirrorPx(13, 2, "#ff2a55");
-        mirrorPx(13, 3, "#ffffff");
-        mirrorPx(12, 3, "#cbd5e1");
-        mirrorPx(13, 4, "#ffffff");
-        mirrorPx(12, 4, "#e2e8f0");
-
-        // 胴体フレーム＆キャノピー（コバルトブルー＆シアンハイライト）
-        for (let y = 5; y <= 18; y++) {
-          mirrorPx(13, y, "#f8fafc");
-          mirrorPx(12, y, "#cbd5e1");
-          mirrorPx(11, y, "#94a3b8");
-        }
-        // キャノピー
-        for (let y = 7; y <= 12; y++) {
-          mirrorPx(13, y, "#00e5ff");
-          mirrorPx(12, y, "#0284c7");
-        }
-        mirrorPx(13, 8, "#ffffff");
-
-        // 前進・後退デルタ主翼
-        for (let y = 11; y <= 20; y++) {
-          const span = Math.min(11, y - 8);
-          for (let dx = 3; dx <= span; dx++) {
-            const x = 13 - dx;
-            let col = "#e2e8f0";
-            if (y === 11 || y === 20) col = "#475569";
-            else if (dx >= span - 1) col = "#ff2a55"; // 翼端レッドライン
-            else if (dx === 6) col = "#0284c7"; // ブルーストライプ
-            mirrorPx(x, y, col);
-          }
-        }
-
-        // 翼端レーザーポッド＆垂直フィン
-        for (let y = 13; y <= 21; y++) {
-          mirrorPx(2, y, "#ff2a55");
-          mirrorPx(1, y, y < 16 ? "#ffea00" : "#991b1b");
-        }
-
-        // エンジンノズル（双発）
-        for (let y = 19; y <= 22; y++) {
-          mirrorPx(10, y, "#334155");
-          mirrorPx(9, y, "#64748b");
-          mirrorPx(8, y, "#1e293b");
-        }
-        // スラスターコア
-        mirrorPx(9, 23, "#00f0ff");
-        mirrorPx(9, 24, "#ffffff");
-      });
-
-      // 2) ザコ敵 Type-A（24x24ドット・下向き：手描きベースの昆虫/ステルス型紫紅＆シアン機体）
-      Sprites.enemyA = createPixelSprite(24, 24, (g) => {
-        const px = (x, y, col) => {
-          g.fillStyle = col;
-          g.fillRect(x, y, 1, 1);
-        };
-        const mirrorPx = (x, y, col) => {
-          px(x, y, col);
-          px(23 - x, y, col);
-        };
-
-        // 上部スラスター＆装甲
-        for (let y = 3; y <= 16; y++) {
-          mirrorPx(11, y, "#a855f7");
-          mirrorPx(10, y, "#7e22ce");
-          mirrorPx(9, y, "#581c87");
-        }
-        // 逆ガル翼（鋭い前傾ウィング）
-        for (let y = 6; y <= 15; y++) {
-          const w = 11 - Math.abs(y - 10);
-          for (let dx = 3; dx <= w; dx++) {
-            const x = 11 - dx;
-            let col = "#ec4899";
-            if (dx === w) col = "#fdf2f8";
-            else if (y === 10 || y === 11) col = "#831843";
-            mirrorPx(x, y, col);
-          }
-        }
-        // 翼端クロー（下向き牙）
-        for (let y = 14; y <= 19; y++) {
-          mirrorPx(2, y, "#f43f5e");
-          mirrorPx(3, y, "#fda4af");
-        }
-        // コアアイ（発光シアン/イエロー）
-        mirrorPx(11, 13, "#ffea00");
-        mirrorPx(10, 13, "#ff2a55");
-        mirrorPx(11, 14, "#00f0ff");
-        mirrorPx(11, 17, "#e879f9");
-        mirrorPx(11, 18, "#ffffff");
-      });
-
-      // 3) ザコ敵 Type-B（24x24ドット・下向き：AIオリジナル・高機動ニードル型スピード敵）
-      Sprites.enemyB = createPixelSprite(24, 24, (g) => {
-        const mirrorPx = (x, y, col) => {
-          g.fillStyle = col;
-          g.fillRect(x, y, 1, 1);
-          g.fillRect(23 - x, y, 1, 1);
-        };
-        for (let y = 2; y <= 20; y++) {
-          mirrorPx(11, y, "#00f0ff");
-          if (y >= 5 && y <= 17) mirrorPx(10, y, "#0284c7");
-          if (y >= 8 && y <= 14) mirrorPx(9, y, "#1e3a8a");
-        }
-        // 鋭角スウィープウィング
-        for (let i = 0; i < 7; i++) {
-          mirrorPx(8 - i, 7 + i, "#38bdf8");
-          mirrorPx(8 - i, 8 + i, "#0369a1");
-          mirrorPx(8 - i, 9 + i, "#ffea00");
-        }
-        mirrorPx(11, 15, "#ff2a55");
-        mirrorPx(11, 21, "#ffffff");
-      });
-
-      // 4) ザコ敵 Type-C（28x28ドット・下向き：AIオリジナル・重装甲ホバリング砲台）
-      Sprites.enemyC = createPixelSprite(28, 28, (g) => {
-        const mirrorPx = (x, y, col) => {
-          g.fillStyle = col;
-          g.fillRect(x, y, 1, 1);
-          g.fillRect(27 - x, y, 1, 1);
-        };
-        // 重厚な六角装甲ボディ
-        for (let y = 4; y <= 21; y++) {
-          const hw = y < 8 ? y + 4 : y > 17 ? 25 - y : 11;
-          for (let dx = 0; dx <= hw; dx++) {
-            let col = "#d97706";
-            if (dx === hw || y === 4 || y === 21) col = "#78350f";
-            else if (dx <= 3) col = "#fbbf24";
-            else if ((dx + y) % 4 === 0) col = "#b45309";
-            mirrorPx(13 - dx, y, col);
-          }
-        }
-        // 3WAY砲門
-        for (let y = 20; y <= 24; y++) {
-          mirrorPx(13, y, "#ef4444");
-          mirrorPx(7, y - 1, "#ef4444");
-        }
-        // 中央センサー
-        mirrorPx(13, 13, "#00f0ff");
-        mirrorPx(12, 13, "#00f0ff");
-        mirrorPx(13, 14, "#ffffff");
-      });
-
-      // 5) ザコ敵 Type-D（24x24ドット・奇襲ステルス機：緑・黒のサイバーアサシン）
-      Sprites.enemyD = createPixelSprite(24, 24, (g) => {
-        const mirrorPx = (x, y, col) => {
-          g.fillStyle = col;
-          g.fillRect(x, y, 1, 1);
-          g.fillRect(23 - x, y, 1, 1);
-        };
-        for (let y = 4; y <= 19; y++) {
-          const w = Math.floor((20 - Math.abs(y - 12)) / 2);
-          for (let dx = 0; dx <= w; dx++) {
-            let col = "#10b981";
-            if (dx === w) col = "#a7f3d0";
-            else if (dx < 2) col = "#064e3b";
-            mirrorPx(11 - dx, y, col);
-          }
-        }
-        mirrorPx(11, 10, "#ff2a55");
-        mirrorPx(11, 11, "#ffea00");
-        mirrorPx(6, 12, "#34d399");
-        mirrorPx(5, 13, "#34d399");
-      });
-
-      // 6) パワーアイテム（20x20ドット：発光カプセル＆「P」エンブレム）
-      Sprites.powerItem = createPixelSprite(20, 20, (g) => {
-        const px = (x, y, col) => {
-          g.fillStyle = col;
-          g.fillRect(x, y, 1, 1);
-        };
-        // 外周発光リング
-        for (let y = 2; y <= 17; y++) {
-          for (let x = 2; x <= 17; x++) {
-            const dist = Math.hypot(x - 9.5, y - 9.5);
-            if (dist <= 8.2 && dist >= 6.6) {
-              px(x, y, (x + y) % 2 === 0 ? "#ffea00" : "#ff6d00");
-            } else if (dist < 6.6) {
-              px(x, y, "#b91c1c");
-            }
-          }
-        }
-        // 内部ハイライト
-        for (let y = 5; y <= 14; y++) {
-          for (let x = 5; x <= 14; x++) {
-            px(x, y, "#dc2626");
-          }
-        }
-        // ドット文字「P」
-        const pCoords = [
-          [7,6],[8,6],[9,6],[10,6],[11,6],
-          [7,7],[12,7],
-          [7,8],[12,8],
-          [7,9],[8,9],[9,9],[10,9],[11,9],
-          [7,10],[7,11],[7,12],[7,13]
-        ];
-        pCoords.forEach(([x, y]) => px(x, y, "#ffffff"));
-      });
-
-      // 7) ステージボス本体（64x64ドット・下向き：巨大サイバー要塞母艦・左右巨大砲塔＆装甲シャッター）
-      Sprites.boss = createPixelSprite(64, 64, (g) => {
-        const mirrorPx = (x, y, col) => {
-          g.fillStyle = col;
-          g.fillRect(x, y, 1, 1);
-          g.fillRect(63 - x, y, 1, 1);
-        };
-
-        // 上部メインリアクター・フレーム
-        for (let y = 4; y <= 44; y++) {
-          let halfW = 28;
-          if (y < 12) halfW = 14 + y;
-          else if (y > 34) halfW = 28 - (y - 34) * 2;
-          for (let dx = 0; dx <= halfW; dx++) {
-            const x = 31 - dx;
-            let col = "#334155";
-            if (dx === halfW || y === 4) col = "#94a3b8";
-            else if (dx <= 10) col = "#1e293b";
-            else if (dx >= 18 && dx <= 24) col = "#475569";
-            else if ((dx + y) % 6 === 0) col = "#64748b";
-            mirrorPx(x, y, col);
-          }
-        }
-
-        // サイバーネオンライン装飾（シアン＆マゼンタ）
-        for (let y = 10; y <= 36; y++) {
-          mirrorPx(14, y, "#00f0ff");
-          if (y % 4 === 0) {
-            mirrorPx(13, y, "#0284c7");
-            mirrorPx(15, y, "#0284c7");
-          }
-        }
-        for (let x = 6; x <= 20; x++) {
-          mirrorPx(x, 16, "#ff2a55");
-          mirrorPx(x, 28, "#ff2a55");
-        }
-
-        // 左右の巨大主砲ポッド（下向き）
-        for (let y = 18; y <= 52; y++) {
-          for (let x = 4; x <= 10; x++) {
-            let col = "#475569";
-            if (x === 4 || x === 10) col = "#cbd5e1";
-            else if (x === 7) col = "#ff2a55";
-            if (y >= 46) col = x === 7 ? "#ffea00" : "#1e293b";
-            mirrorPx(x, y, col);
-          }
-        }
-
-        // 中央の巨大マンディブル（挟み込み装甲牙）
-        for (let y = 38; y <= 58; y++) {
-          const inner = 16 + Math.floor((y - 38) * 0.35);
-          const outer = 23 - Math.floor((y - 38) * 0.15);
-          for (let x = inner; x <= outer; x++) {
-            mirrorPx(x, y, x === inner ? "#f43f5e" : "#64748b");
-          }
-        }
-
-        // コア格納ベイの枠組み（中央 x:24..39, y:22..37）
-        for (let y = 21; y <= 38; y++) {
-          for (let dx = 0; dx <= 8; dx++) {
-            const x = 31 - dx;
-            const isBorder = dx === 8 || y === 21 || y === 38;
-            mirrorPx(x, y, isBorder ? "#ffea00" : "#090d16");
-          }
-        }
-      });
-    }
-
-    buildAllSprites();
-
-    /**
-     * ============================================================================
-     * 4. ゲームエンジン本体・ステート・タイムライン（180秒＝3分完結構成）
-     * ============================================================================
-     */
-    const canvas = document.getElementById("gameCanvas");
-    const ctx = canvas.getContext("2d");
-    const wrapper = document.getElementById("game-wrapper");
-
-    // 論理解像度（スマホ縦画面・PC共通の基準座標系）
-    const LOGICAL_W = 360;
-    const LOGICAL_H = 640;
-
-    function resizeCanvas() {
-      const rect = wrapper.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(rect.width * dpr);
-      canvas.height = Math.floor(rect.height * dpr);
-    }
-    window.addEventListener("resize", resizeCanvas);
-    resizeCanvas();
-
-    // UI要素参照
-    const titleScreen = document.getElementById("title-screen");
-    const gameoverScreen = document.getElementById("gameover-screen");
-    const clearScreen = document.getElementById("clear-screen");
-    const muteBtn = document.getElementById("mute-btn");
-
-    muteBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const isMuted = sound.toggleMute();
-      muteBtn.textContent = isMuted ? "SND: OFF" : "SND: ON";
-    });
-
-    // ゲーム状態管理
-    const STATE = {
-      TITLE: 0,
-      PLAYING: 1,
-      BOSS_WARNING: 2,
-      BOSS_BATTLE: 3,
-      GAMEOVER: 4,
-      CLEAR: 5
-    };
-
-    let gameState = STATE.TITLE;
-    let lastTimestamp = 0;
-    let stageTime = 0; // 秒単位（0〜180s）
-    let score = 0;
-    let kills = 0;
-    let shakeTimer = 0;
-    let shakeIntensity = 0;
-
-    // 背景スターフィールド＆サイバーグリッド
-    const stars = [];
-    for (let i = 0; i < 65; i++) {
-      stars.push({
-        x: Math.random() * LOGICAL_W,
-        y: Math.random() * LOGICAL_H,
-        speed: 25 + Math.random() * 95,
-        size: Math.random() < 0.3 ? 2 : 1,
-        color: Math.random() < 0.25 ? "#00f0ff" : Math.random() < 0.2 ? "#ff2a55" : "#ffffff"
-      });
-    }
-    let gridOffsetY = 0;
-
-    // プレイヤーオブジェクト
-    const player = {
-      x: LOGICAL_W / 2,
-      y: LOGICAL_H - 95,
-      targetX: LOGICAL_W / 2,
-      targetY: LOGICAL_H - 95,
-      w: 28,
-      h: 28,
-      hitR: 5, // 弾幕STG準拠の精密当たり判定半径
-      lives: 3,
-      powerLevel: 0, // 0:初期単発, 1:上3WAY, 2:上3WAY+下1WAY, 3:パルスレーザー
-      invulnTimer: 0,
-      shootTimer: 0,
-      // 電磁バリア仕様
-      barrierActive: false,
-      barrierTimer: 0,
-      barrierDuration: 2.6,
-      barrierCooldown: 0,
-      barrierMaxCooldown: 7.0
-    };
-
-    // ゲーム内エンティティ配列
-    let playerBullets = [];
-    let enemies = [];
-    let enemyBullets = [];
-    let powerItems = [];
-    let particles = [];
-    let floatingTexts = [];
-
-    // パワーアイテム出現スケジュール（40秒・80秒・120秒時点）
-    let powerSpawnFlags = [false, false, false];
-    const POWER_SPAWN_TIMES = [40, 80, 120];
-
-    // ウェーブ生成タイマー
-    let waveSpawnTimer = 0;
-    let wavePatternIdx = 0;
-
-    // ステージボスオブジェクト（2:20 = 140秒頃出現）
-    let boss = null;
-    let bossWarningTimer = 0;
-
-    function createBoss() {
-      return {
-        x: LOGICAL_W / 2,
-        y: -80,
-        targetY: 112,
-        w: 96,
-        h: 96,
-        hp: 0,
-        maxHp: 2400,
-        // 登場演出＆無敵充填ステート
-        entering: true,
-        hpFillProgress: 0, // 0 -> 1 まで充填完了するまで完全無敵
-        // フェーズ管理（GUARD <-> CORE_OPEN を約5秒ごとに切替）
-        phase: "GUARD", // "GUARD" | "CORE_OPEN"
-        phaseTimer: 0,
-        guardDuration: 4.8,
-        openDuration: 5.5,
-        moveTime: 0,
-        attackTimer: 0,
-        coreFlash: 0,
-        hitFlash: 0,
-        // コア相対位置・当たり判定
-        coreOffsetY: 6,
-        coreRadius: 15
-      };
-    }
-
-    /**
-     * ============================================================================
-     * 5. 入力処理（タッチ／ドラッグ追従 ＋ ダブルタップ／ダブルクリック電磁バリア）
-     * ============================================================================
-     */
-    let isPointerDown = false;
-    let lastPointerX = 0;
-    let lastPointerY = 0;
-    let lastTapTime = 0;
-    let lastTapX = 0;
-    let lastTapY = 0;
-
-    function clientToLogical(clientX, clientY) {
-      const rect = canvas.getBoundingClientRect();
-      const lx = ((clientX - rect.left) / rect.width) * LOGICAL_W;
-      const ly = ((clientY - rect.top) / rect.height) * LOGICAL_H;
-      return { x: lx, y: ly };
-    }
-
-    function activateBarrier() {
-      if (gameState !== STATE.PLAYING && gameState !== STATE.BOSS_BATTLE && gameState !== STATE.BOSS_WARNING) {
-        return;
-      }
-      if (!player.barrierActive && player.barrierCooldown <= 0) {
-        player.barrierActive = true;
-        player.barrierTimer = player.barrierDuration;
-        player.barrierCooldown = player.barrierMaxCooldown;
-        sound.playSE("barrier");
-        addFloatingText(player.x, player.y - 26, "E-BARRIER!", "#00f0ff");
-      }
-    }
-
-    canvas.addEventListener("pointerdown", (e) => {
-      if (gameState === STATE.TITLE || gameState === STATE.GAMEOVER || gameState === STATE.CLEAR) return;
-      sound.initContext();
-
-      const pos = clientToLogical(e.clientX, e.clientY);
-      const now = performance.now();
-
-      // ダブルタップ／ダブルクリック判定（320ms以内・距離45px以内）
-      const dt = now - lastTapTime;
-      const dist = Math.hypot(pos.x - lastTapX, pos.y - lastTapY);
-      if (dt > 20 && dt < 320 && dist < 45) {
-        activateBarrier();
-        lastTapTime = 0;
+  toggle() {
+    this.enabled = !this.enabled;
+    const btn = document.getElementById('sound-btn');
+    btn.textContent = this.enabled ? '🔊 SOUND: ON' : '🔇 SOUND: OFF';
+    if (this.bgmAudio) {
+      if (this.enabled && gameState === 'PLAYING') {
+        this.bgmAudio.play().catch(() => {});
       } else {
-        lastTapTime = now;
-        lastTapX = pos.x;
-        lastTapY = pos.y;
+        this.bgmAudio.pause();
+      }
+    }
+  }
+
+  async loadAndPlayBgm() {
+    this.initAudioCtx();
+    if (this.bgmLoaded && this.bgmAudio) {
+      if (this.enabled) {
+        this.bgmAudio.currentTime = 0;
+        this.bgmAudio.play().catch(() => {});
+      }
+      return;
+    }
+    if (this.bgmLoading) return;
+    this.bgmLoading = true;
+
+    try {
+      const res = await fetch(BGM_DAT_URL);
+      if (!res.ok) throw new Error('BGM fetch failed');
+      const arrayBuf = await res.arrayBuffer();
+      const raw = new Uint8Array(arrayBuf);
+      if (raw.length <= 8) throw new Error('Invalid BGM data');
+
+      // 先頭8バイト（マジックヘッダ）を除いた本体データをXOR復号
+      const body = raw.subarray(8);
+      const decoded = new Uint8Array(body.length);
+      for (let i = 0; i < body.length; i++) {
+        const salt = (i * 13) & 0xFF;
+        decoded[i] = body[i] ^ SECRET_KEY[i % SECRET_KEY.length] ^ salt;
       }
 
-      isPointerDown = true;
-      lastPointerX = pos.x;
-      lastPointerY = pos.y;
+      const blob = new Blob([decoded], { type: 'audio/mpeg' });
+      this.bgmBlobUrl = URL.createObjectURL(blob);
+      this.bgmAudio = new Audio(this.bgmBlobUrl);
+      this.bgmAudio.loop = true;
+      this.bgmAudio.volume = 0.55;
+      this.bgmLoaded = true;
 
-      // タップした位置へ直接追従（指が機体を隠さないようわずかに上オフセット考慮しつつスムーズ移動）
-      player.targetX = Math.max(18, Math.min(LOGICAL_W - 18, pos.x));
-      player.targetY = Math.max(40, Math.min(LOGICAL_H - 24, pos.y - 16));
-    });
-
-    window.addEventListener("pointermove", (e) => {
-      if (!isPointerDown) return;
-      if (gameState !== STATE.PLAYING && gameState !== STATE.BOSS_BATTLE && gameState !== STATE.BOSS_WARNING) return;
-
-      const pos = clientToLogical(e.clientX, e.clientY);
-      const dx = pos.x - lastPointerX;
-      const dy = pos.y - lastPointerY;
-      lastPointerX = pos.x;
-      lastPointerY = pos.y;
-
-      // 相対ドラッグ追従（指一本で快適操作）
-      player.targetX = Math.max(18, Math.min(LOGICAL_W - 18, player.targetX + dx * 1.15));
-      player.targetY = Math.max(40, Math.min(LOGICAL_H - 24, player.targetY + dy * 1.15));
-    });
-
-    window.addEventListener("pointerup", () => {
-      isPointerDown = false;
-    });
-    window.addEventListener("pointercancel", () => {
-      isPointerDown = false;
-    });
-
-    // PCキーボード補助（矢印・WASD移動＋Space/Zでバリア展開にも対応）
-    const keys = {};
-    window.addEventListener("keydown", (e) => {
-      keys[e.code] = true;
-      if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "KeyZ") {
-        activateBarrier();
+      if (this.enabled && gameState === 'PLAYING') {
+        await this.bgmAudio.play().catch(() => {});
       }
+    } catch (e) {
+      // 取得失敗やオフライン時はエラーにせず無音で続行
+      this.bgmLoading = false;
+    }
+  }
+
+  stopBgm() {
+    if (this.bgmAudio) {
+      this.bgmAudio.pause();
+      this.bgmAudio.currentTime = 0;
+    }
+  }
+
+  playTone(freqStart, freqEnd, duration, type = 'square', gainVal = 0.12, delay = 0) {
+    if (!this.enabled) return;
+    this.initAudioCtx();
+    if (!this.audioCtx) return;
+
+    try {
+      const now = this.audioCtx.currentTime + delay;
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+      }
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (e) {}
+  }
+
+  playNoise(duration, gainVal = 0.2) {
+    if (!this.enabled) return;
+    this.initAudioCtx();
+    if (!this.audioCtx) return;
+
+    try {
+      const bufferSize = Math.floor(this.audioCtx.sampleRate * duration);
+      const buffer = this.audioCtx.createBuffer(1, bufferSize, this.audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noise = this.audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(900, this.audioCtx.currentTime);
+      filter.frequency.linearRampToValueAtTime(150, this.audioCtx.currentTime + duration);
+
+      const gain = this.audioCtx.createGain();
+      gain.gain.setValueAtTime(gainVal, this.audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      noise.start();
+    } catch (e) {}
+  }
+
+  seShot() {
+    this.playTone(880, 320, 0.06, 'square', 0.06);
+  }
+  seLaser() {
+    // パルスレーザーの「ピュン！」という鋭い音
+    this.playTone(1850, 260, 0.16, 'sawtooth', 0.14);
+    this.playTone(1200, 180, 0.14, 'sine', 0.10);
+  }
+  sePowerUp() {
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((n, idx) => this.playTone(n, n * 1.02, 0.12, 'triangle', 0.16, idx * 0.07));
+  }
+  seBarrier() {
+    this.playTone(300, 950, 0.25, 'sine', 0.16);
+    this.playTone(450, 1200, 0.25, 'triangle', 0.12, 0.05);
+  }
+  seGuard() {
+    // ガード弾き音（金属・駒を弾く硬質な音）
+    this.playTone(1400, 900, 0.06, 'triangle', 0.12);
+  }
+  seHit() {
+    this.playTone(240, 90, 0.08, 'sawtooth', 0.1);
+  }
+  seExplosion() {
+    this.playNoise(0.32, 0.24);
+    this.playTone(150, 40, 0.28, 'sawtooth', 0.15);
+  }
+  seBossDestroy() {
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => {
+        this.playNoise(0.4, 0.28);
+        this.playTone(140 - i * 15, 30, 0.35, 'sawtooth', 0.18);
+      }, i * 180);
+    }
+  }
+  seClearFanfare() {
+    const fanfare = [
+      { f: 523.25, d: 0.14, t: 0.0 },
+      { f: 659.25, d: 0.14, t: 0.15 },
+      { f: 783.99, d: 0.14, t: 0.30 },
+      { f: 1046.50, d: 0.35, t: 0.45 },
+      { f: 880.00, d: 0.16, t: 0.85 },
+      { f: 1046.50, d: 0.55, t: 1.05 }
+    ];
+    fanfare.forEach(n => this.playTone(n.f, n.f, n.d, 'triangle', 0.18, n.t));
+  }
+}
+
+const sound = new SoundManager();
+
+// ============================================================================
+// 2. 手描きモチーフ忠実ドット絵スプライト生成エンジン
+// ============================================================================
+function createSpriteCanvas(w, h, drawFn) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  drawFn(ctx, w, h);
+  return c;
+}
+
+// ----------------------------------------------------------------------------
+// 自機（28x28）：手描き「将棋の駒（王将）」を100%忠実にデジタル彩色ドット絵化
+// ・特徴：先端が尖った将棋駒の五角形シルエット＋中央の力強い「王将」二文字
+// ----------------------------------------------------------------------------
+const SPRITE_PLAYER = createSpriteCanvas(28, 28, (ctx) => {
+  const C = {
+    '.': null,
+    'K': '#1b1106', // 輪郭・漆黒インク
+    'W': '#f5c767', // 檜（ヒノキ）ベース木肌
+    'L': '#ffe699', // 左上ハイライト
+    'S': '#c48a2c', // 右下シャドウ
+    'D': '#8f5d14', // 駒の厚み・立体影
+    'I': '#120a04'  // 「王将」筆文字インク
+  };
+  const map = [
+    ".............KK.............",
+    "............KLLK............",
+    "...........KLWWLK...........",
+    "..........KLWWWWLK..........",
+    ".........KLWWWWWWLK.........",
+    "........KLWWWWWWWWLK........",
+    ".......KLWWWWWWWWWWLK.......",
+    "......KLWWWWWWWWWWWWLK......",
+    ".....KLWWWIIIIIIWWWWWLK.....",
+    "....KLWWWWWWIIWWWWWWWWLK....",
+    "....KLWWWWIIIIIIWWWWWWLK....",
+    "...KLWWWWWWWIIWWWWWWWSWLK...",
+    "...KLWWWWIIIIIIIIWWWWWSLK...",
+    "..KLWWWWWWWWWWWWWWWWWWWSLK..",
+    "..KLWWWIWWWIWWIIIIIIIWWWSLK.",
+    "..KLWWWIWWWIWWWWWIWWWWWWWSLK",
+    ".KLWWWWIIWWIWWWIIIIIWWWWWSLK",
+    ".KLWWWWIWWWIWWWIWWWIWWWWWSLK",
+    ".KLWWWWIWWWIWWIIIIIIIWWWWSLK",
+    "KLWWWWWIWWWIWWWWWIWWWWWWWSSL",
+    "KLWWWWWIWWWIWWWIIIIIIWWWWSSL",
+    "KLWWWWWIWWWIWWWWWIWWWWWWWSSL",
+    "KLWWWWWIWWWIWWWIWIWWWWWWWSSL",
+    "KLWWWWWIWWWIWWWWIIWWWWWWWSSL",
+    "KSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+    "KDDDDDDDDDDDDDDDDDDDDDDDDDDK",
+    "KDDDDDDDDDDDDDDDDDDDDDDDDDDK",
+    ".KKKKKKKKKKKKKKKKKKKKKKKKKK."
+  ];
+  for (let y = 0; y < 28; y++) {
+    for (let x = 0; x < 28; x++) {
+      const col = C[map[y][x]];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+});
+
+// ----------------------------------------------------------------------------
+// ザコ敵 Type-A（24x24）：手描き「将棋の駒（歩）」下向きドット絵（基本編隊型）
+// ・特徴：下向き将棋駒の五角形シルエット＋「歩」の文字を忠実に再現＆デジタル彩色
+// ----------------------------------------------------------------------------
+const SPRITE_ENEMY_A = createSpriteCanvas(24, 24, (ctx) => {
+  const C = {
+    '.': null,
+    'K': '#1f0d08',
+    'W': '#e3a857', // 敵駒の赤みがかった木肌
+    'L': '#fbd088',
+    'S': '#b06d25',
+    'D': '#784210',
+    'I': '#240704'  // 「歩」インク
+  };
+  const map = [
+    ".KKKKKKKKKKKKKKKKKKKKKK.",
+    "KDDDDDDDDDDDDDDDDDDDDDDK",
+    "KLLLLLLLLLLLLLLLLLLLLLLK",
+    "KLWWWWWWWWWWWWWWWWWWWWWK",
+    "KLWWWWWWWWWIIWWWWWWWWWSK",
+    "KLWWWWWWWWWIIWWWWWWWWWSK",
+    "KLWWWWWWWIWIWWWWWWWWWWSK",
+    "KLWWWWWWWIWIWWWWWWWWWWSK",
+    "KLWWWWWWIIIIIIIWWWWWWWSK",
+    "KLWWWWWWWWWIWWWWWWWWWWSK",
+    "KLWWWWWWWIIIIIWWWWWWWWSK",
+    ".KLWWWWWIWWWIWWWIWWWWSK.",
+    ".KLWWWWWIWWWIWWWIWWWWSK.",
+    "..KLWWWWWWWWIIWWWWWWSK..",
+    "..KLWWWWWWWIIWWWWWWWSK..",
+    "...KLWWWWWIIWWWWWWWSK...",
+    "...KLWWWWIIWWWWWWWWSK...",
+    "....KLWWIIWWWWWWWWSK....",
+    ".....KLWWWWWWWWWWSK.....",
+    "......KLWWWWWWWWSK......",
+    ".......KLWWWWWWSK.......",
+    "........KLWWWWSK........",
+    ".........KLWWSK.........",
+    "..........KKKK.........."
+  ];
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 24; x++) {
+      const col = C[map[y][x]];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+});
+
+// ----------------------------------------------------------------------------
+// ザコ敵 Type-B（24x24）：高速蛇行型「成金（と金）」下向き（朱文字）
+// ----------------------------------------------------------------------------
+const SPRITE_ENEMY_B = createSpriteCanvas(24, 24, (ctx) => {
+  const C = {
+    '.': null,
+    'K': '#2b0606',
+    'W': '#f2b866',
+    'L': '#ffe2a6',
+    'S': '#c47927',
+    'D': '#8a480e',
+    'R': '#d91e18' // 成駒の朱文字
+  };
+  const map = [
+    ".KKKKKKKKKKKKKKKKKKKKKK.",
+    "KDDDDDDDDDDDDDDDDDDDDDDK",
+    "KLLLLLLLLLLLLLLLLLLLLLLK",
+    "KLWWWWWWWWWWWWWWWWWWWWWK",
+    "KLWWWWWWWWRRWWWWWWWWWWSK",
+    "KLWWWWWWWWRRWWWWWWWWWWSK",
+    "KLWWWWWWWWRRRWWWWWWWWWSK",
+    "KLWWWWWWWWRWRRWWWWWWWWSK",
+    "KLWWWWWWWWRWWRRWWWWWWWSK",
+    "KLWWWWWWWRRWWWRWWWWWWWSK",
+    "KLWWWWWWRRWWWWWWWWWWWWSK",
+    ".KLWWWWRRWWWWWWWWWWWWSK.",
+    ".KLWWWWRWWWWWWWWWWWWWSK.",
+    "..KLWWWRWWWWWWWWWWWWSK..",
+    "..KLWWWRRWWWWWWWWWWWSK..",
+    "...KLWWWRRRRRRRRRWWSK...",
+    "...KLWWWWWRRRRRRRWSK....",
+    "....KLWWWWWWWWWWWSK.....",
+    ".....KLWWWWWWWWWWSK.....",
+    "......KLWWWWWWWWSK......",
+    ".......KLWWWWWWSK.......",
+    "........KLWWWWSK........",
+    ".........KLWWSK.........",
+    "..........KKKK.........."
+  ];
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 24; x++) {
+      const col = C[map[y][x]];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+});
+
+// ----------------------------------------------------------------------------
+// ザコ敵 Type-C（30x30）：重装甲ホバリング型「飛車（大駒・紺鉄装甲＋金文字）」
+// ----------------------------------------------------------------------------
+const SPRITE_ENEMY_C = createSpriteCanvas(30, 30, (ctx) => {
+  const C = {
+    '.': null,
+    'K': '#0f131f',
+    'A': '#3b4d7a', // 重装甲の藍鉄色
+    'L': '#6882bd',
+    'S': '#222d4a',
+    'G': '#ffd700', // 黄金の「飛」
+    'R': '#ff4d4d'  // コア宝石
+  };
+  const map = [
+    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKK.",
+    "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+    "KLLLLLLLLLLLLLLLLLLLLLLLLLLLLK",
+    "KLAAAAAAAAAAAAAAAAAAAAAAAAAASK",
+    "KLAAAAGGGGGGAAAAAGGGGGGAAAASK",
+    "KLAAAAAAAAGGAAAAAAAAAGGAAAASK",
+    "KLAAAAAAGGGGAAAAAAAGGGGAAAASK",
+    "KLAAAAAGGAAAGGAAAGGAAAGGAAASK",
+    ".KLAAAAAAAAGGAAAAAAAAAGGAAASK.",
+    ".KLAAAAAAGGGGGGGGGGGGGGGAAASK.",
+    "..KLAAAAAAAAAAAGGGAAAAAAAASK..",
+    "..KLAAAAAAARAAAGGGAAAAAAAASK..",
+    "...KLAAAAAARAAAGGGAAAAAAASK...",
+    "...KLAAAAAARAAAGGGGGAAAASK....",
+    "....KLAAAAARAAAGGGAAAAAASK....",
+    "....KLAAAAARAAAGGGAAAAAASK....",
+    ".....KLAAAARAAAGGGGGGGASK.....",
+    ".....KLAAAARAAAGGGAAAASK......",
+    "......KLAAARAAAGGGAAASK.......",
+    "......KLAAARAAAGGGAAASK.......",
+    ".......KLAARAAAGGGASK.........",
+    ".......KLAARAAAGGGASK.........",
+    "........KLARAAAGGGSK..........",
+    ".........KLRAAAGGSK...........",
+    "..........KLAAAGSK............",
+    "...........KLAASK.............",
+    "............KLSK..............",
+    ".............KK..............."
+  ];
+  for (let y = 0; y < map.length; y++) {
+    for (let x = 0; x < 30; x++) {
+      const col = C[map[y][x]];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y + 1, 1, 1);
+      }
+    }
+  }
+});
+
+// ----------------------------------------------------------------------------
+// ザコ敵 Type-D（24x24）：回り込み奇襲型「桂馬（跳躍・紫電の駒）」
+// ----------------------------------------------------------------------------
+const SPRITE_ENEMY_D = createSpriteCanvas(24, 24, (ctx) => {
+  const C = {
+    '.': null,
+    'K': '#1d0b29',
+    'W': '#9c6ade',
+    'L': '#c8a6fa',
+    'S': '#693ca6',
+    'Y': '#fff066'
+  };
+  const map = [
+    ".KKKKKKKKKKKKKKKKKKKKKK.",
+    "KSSSSSSSSSSSSSSSSSSSSSSK",
+    "KLLLLLLLLLLLLLLLLLLLLLLK",
+    "KLWWWWWWWWWWWWWWWWWWWWSK",
+    "KLWWYYYYWWWWWYYYYYYYYWSK",
+    "KLWWWYYWWWWWWWYYWWYYWWSK",
+    "KLWWYYYYWWWWWYYYYYYYYWSK",
+    "KLWWWYYWWWWWWWYYWWYYWWSK",
+    "KLWWYYYYWWWWWYYYYYYYYWSK",
+    "KLWWWYYWWWWWWWWWYYWWWWSK",
+    "KLWWYYYYWWWWWWYYYYYYWWSK",
+    ".KLWWYYWWWWWWWWWYYWWWSK.",
+    ".KLWWYYWWWWWWYYYYYYYYWK.",
+    "..KLWYYWWWWWWWWWWWWWSK..",
+    "..KLWWWWWWWWWWWWWWWWSK..",
+    "...KLWWWWWWWWWWWWWWSK...",
+    "...KLWWWWWWWWWWWWWSK....",
+    "....KLWWWWWWWWWWWSK.....",
+    ".....KLWWWWWWWWWSK......",
+    "......KLWWWWWWWSK.......",
+    ".......KLWWWWWSK........",
+    "........KLWWWSK.........",
+    ".........KLWSK..........",
+    "..........KKK..........."
+  ];
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 24; x++) {
+      const col = C[map[y][x]];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+});
+
+// ----------------------------------------------------------------------------
+// パワーアイテム（20x20）：手描き「お茶が入った湯呑」を忠実にドット絵化
+// ・特徴：立ち上る2本の湯気、緑茶の液面、高台に向かってすぼまる湯呑み形状、横縞帯模様
+// ----------------------------------------------------------------------------
+const SPRITE_ITEM = createSpriteCanvas(20, 20, (ctx) => {
+  const C = {
+    '.': null,
+    'K': '#1a1410',
+    'S': '#e8f7ff', // 立ち上る湯気
+    'W': '#f5f2eb', // 湯呑みの白磁
+    'C': '#d6cfc2', // 湯呑みの影
+    'B': '#2b6cb0', // 湯呑みの藍色の帯模様
+    'T': '#38a169', // 緑茶の液面
+    'L': '#68d391'  // お茶のハイライト
+  };
+  const map = [
+    "......S......S......",
+    ".....S......S.......",
+    "......S......S......",
+    ".....S......S.......",
+    "....KKKKKKKKKKKK....",
+    "...KTTTTTTTTTTTTK...",
+    "..KTTLTTTTTTTTLTTK..",
+    "..KTTTTTTTTTTTTTTK..",
+    "..KKKKKKKKKKKKKKKK..",
+    "..KWWWWWWWWWWWWCCK..",
+    "..KBBBBBBBBBBBBBBK..",
+    "..KWWWWWWWWWWWWCCK..",
+    "..KWWWWWWWWWWWWCCK..",
+    "...KBBBBBBBBBBBBK...",
+    "...KWWWWWWWWWWCCK...",
+    "....KWWWWWWWWCCK....",
+    ".....KWWWWWWCCK.....",
+    "......KKKKKKKK......",
+    ".....KCCCCCCCCK.....",
+    "......KKKKKKKK......"
+  ];
+  for (let y = 0; y < 20; y++) {
+    for (let x = 0; x < 20; x++) {
+      const col = C[map[y][x]];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+});
+
+// ----------------------------------------------------------------------------
+// ステージボス（64x64）：手描き「プロ棋士（王冠を被りメガネを掛けた和装の男性）」
+// ・特徴：3つの頂点を持つ黄金王冠、丸みのある頭と黒髪、大きな四角メガネと凛々しい目、
+//         和装のV字襟合わせ（着物＋羽織）、中央に開閉する八大タイトルコアを配置！
+// ----------------------------------------------------------------------------
+function buildBossSprite(coreOpen) {
+  return createSpriteCanvas(64, 64, (ctx) => {
+    const px = (x, y, w, h, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+    };
+
+    // 1. 黄金の王冠（3つの尖り＋宝石）
+    px(18, 10, 28, 6, '#d49415');
+    px(19, 11, 26, 4, '#ffd700');
+    // 3つの王冠突起（手描き輪郭通り）
+    for (let i = 0; i < 6; i++) {
+      px(18 + i * 0.5, 4 + i, 5 - i, 1, '#ffd700');
+      px(30 + i * 0.4, 2 + i, 5 - i * 0.8, 1, '#ffd700');
+      px(41 - i * 0.5, 4 + i, 5 - i, 1, '#ffd700');
+    }
+    // 王冠の宝石（八冠の輝き）
+    px(22, 12, 2, 2, '#ff3333');
+    px(31, 12, 2, 2, '#33ccff');
+    px(40, 12, 2, 2, '#33ff77');
+    // 王冠の黒縁取り
+    ctx.strokeStyle = '#1c1004';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(18.5, 10.5, 27, 5);
+
+    // 2. 頭部・黒髪・耳（手描きの丸い輪郭と両耳）
+    px(16, 16, 32, 22, '#f5cba7'); // 肌ベース
+    px(16, 16, 32, 6, '#1f1c1a');  // 前髪・頭頂髪
+    px(15, 18, 3, 12, '#1f1c1a');  // もみあげ左
+    px(46, 18, 3, 12, '#1f1c1a');  // もみあげ右
+    // 両耳
+    px(13, 23, 3, 7, '#eab68c');
+    px(48, 23, 3, 7, '#eab68c');
+    // 輪郭線
+    px(16, 37, 32, 1, '#2b180a');
+    px(15, 20, 1, 17, '#2b180a');
+    px(48, 20, 1, 17, '#2b180a');
+
+    // 3. 凛々しい眉・大きな四角メガネ・鋭い瞳・口
+    px(19, 21, 9, 2, '#1f1c1a'); // 左眉
+    px(36, 21, 9, 2, '#1f1c1a'); // 右眉
+
+    // メガネフレーム（手描きの大きな四角メガネを忠実再現）
+    px(17, 23, 13, 8, '#141414'); // 左フレーム外枠
+    px(34, 23, 13, 8, '#141414'); // 右フレーム外枠
+    px(30, 25, 4, 2, '#141414');  // ブリッジ
+    px(18, 24, 11, 6, '#e6f7ff'); // 左レンズ
+    px(35, 24, 11, 6, '#e6f7ff'); // 右レンズ
+    // レンズ内の目
+    px(22, 25, 4, 4, '#1a120b');
+    px(38, 25, 4, 4, '#1a120b');
+    px(23, 25, 1, 1, '#ffffff');
+    px(39, 25, 1, 1, '#ffffff');
+
+    // 鼻と一文字の口（勝負師の表情）
+    px(31, 30, 2, 3, '#d99e73');
+    px(27, 34, 10, 2, '#7a3b2e');
+
+    // 4. 和装（紋付羽織・着物・V字の襟合わせ）
+    // 羽織の肩から裾への広がり
+    for (let y = 38; y < 62; y++) {
+      const spread = Math.floor((y - 38) * 0.55);
+      const xStart = Math.max(4, 14 - spread);
+      const width = Math.min(56, 36 + spread * 2);
+      px(xStart, y, width, 1, '#263248'); // 濃紺の紋付羽織
+      // 左右のハイライトと陰影
+      px(xStart, y, 2, 1, '#3b4d6e');
+      px(xStart + width - 2, y, 2, 1, '#141b29');
+    }
+
+    // 和装のV字襟合わせ（手描きの襟ラインを再現）
+    for (let i = 0; i < 12; i++) {
+      px(21 + i, 38 + i, 3, 2, '#f8fafc'); // 白い長襦袢の襟
+      px(40 - i, 38 + i, 3, 2, '#f8fafc');
+      px(19 + i, 38 + i, 2, 2, '#4a608a'); // 着物の襟
+      px(43 - i, 38 + i, 2, 2, '#4a608a');
+    }
+
+    // 家紋（両胸の丸紋）
+    px(14, 45, 4, 4, '#ffd700');
+    px(46, 45, 4, 4, '#ffd700');
+
+    // 5. 胸部中央：八大タイトル・コア（ガード閉鎖 vs コア開放）
+    if (coreOpen) {
+      // コア開放状態：黄金の王将クリスタルが露出！
+      px(23, 47, 18, 13, '#3b0a0a');
+      px(25, 48, 14, 11, '#ff3b3b');
+      px(27, 50, 10, 7, '#ffd700');
+      px(29, 51, 6, 5, '#ffffff');
+      ctx.strokeStyle = '#ffd700';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(23, 47, 18, 13);
+    } else {
+      // ガード閉鎖状態：重厚な鉄扇・将棋盤シールドで完全防御
+      px(18, 46, 28, 15, '#475569');
+      px(20, 48, 24, 11, '#94a3b8');
+      // 格子模様（将棋盤シールド）
+      px(26, 48, 1, 11, '#1e293b');
+      px(32, 48, 1, 11, '#1e293b');
+      px(38, 48, 1, 11, '#1e293b');
+      px(20, 53, 24, 1, '#1e293b');
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(18, 46, 28, 15);
+    }
+  });
+}
+
+const SPRITE_BOSS_GUARD = buildBossSprite(false);
+const SPRITE_BOSS_OPEN  = buildBossSprite(true);
+
+// タイトル画面のプレビューキャンバスにスプライトを描画
+function renderTitlePreviews() {
+  const drawPrev = (id, spr) => {
+    const c = document.getElementById(id);
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(spr, 0, 0, c.width, c.height);
+  };
+  drawPrev('prev-player', SPRITE_PLAYER);
+  drawPrev('prev-item', SPRITE_ITEM);
+  drawPrev('prev-enemyA', SPRITE_ENEMY_A);
+  drawPrev('prev-boss', SPRITE_BOSS_OPEN);
+}
+renderTitlePreviews();
+
+// ============================================================================
+// 3. ゲーム定数＆状態管理
+// ============================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const wrapper = document.getElementById('game-wrapper');
+
+// 論理解像度（縦長アーケード比率 360x640）
+const LOGIC_W = 360;
+const LOGIC_H = 640;
+
+function resizeCanvas() {
+  const rect = wrapper.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(rect.width * dpr);
+  canvas.height = Math.floor(rect.height * dpr);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const EIGHT_TITLES = ["竜王", "名人", "叡王", "王位", "王座", "棋聖", "棋王", "王将"];
+
+let gameState = 'TITLE'; // 'TITLE' | 'PLAYING' | 'GAMEOVER' | 'CLEAR'
+let lastTime = 0;
+let stageTime = 0; // 秒単位（0〜180秒想定）
+let score = 0;
+let hiScore = 0;
+
+// 背景スクロール（将棋盤のマス目と雲海・黄金の八大タイトル紋章）
+let bgScrollY = 0;
+
+// 自機データ
+const player = {
+  x: LOGIC_W / 2,
+  y: LOGIC_H - 90,
+  w: 28,
+  h: 28,
+  hitR: 5, // 精密なコア当たり判定
+  lives: 3,
+  powerLevel: 0, // 0:初期1WAY, 1:上3WAY, 2:上3WAY+下1WAY, 3:パルスレーザー砲
+  invulnTimer: 0,
+  shotTimer: 0,
+  barrierActive: false,
+  barrierTimer: 0,
+  barrierCooldown: 0,
+  BARRIER_DURATION: 3.2,
+  BARRIER_COOLDOWN_MAX: 9.0
+};
+
+// 各種エンティティ配列
+let playerBullets = [];
+let enemies = [];
+let enemyBullets = [];
+let powerItems = [];
+let particles = [];
+let floatingTexts = [];
+
+// パワーアイテム出現管理（全3回：40秒、80秒、120秒）
+const ITEM_SPAWN_TIMES = [40, 80, 120];
+let spawnedItemFlags = [false, false, false];
+
+// ウェーブスポーンタイマー
+let spawnTimerA = 0;
+let spawnTimerB = 0;
+let spawnTimerC = 0;
+let spawnTimerD = 0;
+
+// ボス管理オブジェクト（2:20 = 140秒出現）
+const BOSS_APPEAR_TIME = 140;
+let boss = null;
+
+// ============================================================================
+// 4. 入力制御（スマホ指一本ドラッグ＆ダブルタップ電磁バリア ＋ PCマウス対応）
+// ============================================================================
+let isPointerDown = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+let lastTapTime = 0;
+let lastTapX = 0;
+let lastTapY = 0;
+
+function toLogicCoords(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const lx = ((clientX - rect.left) / rect.width) * LOGIC_W;
+  const ly = ((clientY - rect.top) / rect.height) * LOGIC_H;
+  return { x: lx, y: ly };
+}
+
+function tryActivateBarrier() {
+  if (gameState !== 'PLAYING') return;
+  if (!player.barrierActive && player.barrierCooldown <= 0) {
+    player.barrierActive = true;
+    player.barrierTimer = player.BARRIER_DURATION;
+    player.barrierCooldown = player.BARRIER_COOLDOWN_MAX;
+    sound.seBarrier();
+    spawnFloatingText(player.x, player.y - 24, "電磁バリア展開！", "#38bdf8");
+  }
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (gameState !== 'PLAYING') return;
+  const pos = toLogicCoords(e.clientX, e.clientY);
+  const now = performance.now();
+
+  // ダブルタップ／ダブルクリック検出（320ms以内・距離45px以内）
+  const dt = now - lastTapTime;
+  const dist = Math.hypot(pos.x - lastTapX, pos.y - lastTapY);
+  if (dt > 0 && dt < 320 && dist < 45) {
+    tryActivateBarrier();
+    lastTapTime = 0;
+  } else {
+    lastTapTime = now;
+    lastTapX = pos.x;
+    lastTapY = pos.y;
+  }
+
+  isPointerDown = true;
+  lastPointerX = pos.x;
+  lastPointerY = pos.y;
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (gameState !== 'PLAYING') return;
+  // マウスはホバー追従も快適にするため、タッチはドラッグ時・マウスは常時/ドラッグ時追従
+  if (e.pointerType === 'touch' && !isPointerDown) return;
+  const pos = toLogicCoords(e.clientX, e.clientY);
+
+  if (e.pointerType === 'touch') {
+    // スマホでは指で自機が隠れないよう相対移動＋少し上オフセット追従
+    const dx = pos.x - lastPointerX;
+    const dy = pos.y - lastPointerY;
+    player.x += dx;
+    player.y += dy;
+    lastPointerX = pos.x;
+    lastPointerY = pos.y;
+  } else {
+    player.x = pos.x;
+    player.y = pos.y;
+  }
+
+  player.x = Math.max(16, Math.min(LOGIC_W - 16, player.x));
+  player.y = Math.max(40, Math.min(LOGIC_H - 20, player.y));
+});
+
+window.addEventListener('pointerup', () => {
+  isPointerDown = false;
+});
+
+// PCキーボード補助（矢印キー＋スペースでバリア）
+const keys = {};
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'KeyZ') {
+    tryActivateBarrier();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+
+// ============================================================================
+// 5. エフェクト＆フローティングテキスト
+// ============================================================================
+function spawnParticles(x, y, color, count = 14, speedScale = 1) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+    const speed = (40 + Math.random() * 130) * speedScale;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.35 + Math.random() * 0.35,
+      maxLife: 0.7,
+      size: 2 + Math.random() * 3,
+      color
     });
-    window.addEventListener("keyup", (e) => {
-      keys[e.code] = false;
+  }
+}
+
+function spawnFloatingText(x, y, text, color = '#ffd700') {
+  floatingTexts.push({
+    x,
+    y,
+    text,
+    color,
+    life: 1.1
+  });
+}
+
+// ============================================================================
+// 6. ゲーム初期化＆画面遷移
+// ============================================================================
+function startGame() {
+  sound.loadAndPlayBgm();
+
+  document.getElementById('title-screen').classList.add('hidden');
+  document.getElementById('gameover-screen').classList.add('hidden');
+  document.getElementById('clear-screen').classList.add('hidden');
+
+  gameState = 'PLAYING';
+  stageTime = 0;
+  score = 0;
+  bgScrollY = 0;
+
+  player.x = LOGIC_W / 2;
+  player.y = LOGIC_H - 90;
+  player.lives = 3;
+  player.powerLevel = 0;
+  player.invulnTimer = 2.0;
+  player.shotTimer = 0;
+  player.barrierActive = false;
+  player.barrierTimer = 0;
+  player.barrierCooldown = 0;
+
+  playerBullets = [];
+  enemies = [];
+  enemyBullets = [];
+  powerItems = [];
+  particles = [];
+  floatingTexts = [];
+
+  spawnedItemFlags = [false, false, false];
+  spawnTimerA = 0.8;
+  spawnTimerB = 4.0;
+  spawnTimerC = 10.0;
+  spawnTimerD = 16.0;
+  boss = null;
+
+  spawnFloatingText(LOGIC_W / 2, LOGIC_H * 0.45, "対局開始！八大タイトルを目指せ！", "#ffd700");
+}
+
+function triggerGameOver() {
+  gameState = 'GAMEOVER';
+  sound.stopBgm();
+  if (score > hiScore) hiScore = score;
+  const mins = String(Math.floor(stageTime / 60)).padStart(2, '0');
+  const secs = String(Math.floor(stageTime % 60)).padStart(2, '0');
+  document.getElementById('go-score').textContent = `SCORE: ${score.toLocaleString()}`;
+  document.getElementById('go-time').textContent = `到達時間: ${mins}:${secs} / 03:00`;
+  document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+function triggerClear() {
+  gameState = 'CLEAR';
+  sound.stopBgm();
+  sound.seClearFanfare();
+  const lifeBonus = player.lives * 5000;
+  score += lifeBonus;
+  if (score > hiScore) hiScore = score;
+  document.getElementById('clear-score').textContent = `FINAL SCORE: ${score.toLocaleString()}`;
+  document.getElementById('clear-bonus').textContent = `残機ボーナス (${player.lives}機): +${lifeBonus.toLocaleString()} pts`;
+  document.getElementById('clear-screen').classList.remove('hidden');
+}
+
+document.getElementById('sound-btn').addEventListener('click', () => sound.toggle());
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('retry-btn').addEventListener('click', startGame);
+document.getElementById('clear-retry-btn').addEventListener('click', startGame);
+
+// ============================================================================
+// 7. 自機ショット＆パワーアップ進化ロジック（3段階進化）
+// ============================================================================
+function firePlayerWeapons() {
+  const lv = player.powerLevel;
+
+  if (lv === 0) {
+    // 初期状態：上方向への基本オートショット
+    playerBullets.push({
+      x: player.x,
+      y: player.y - 16,
+      vx: 0,
+      vy: -440,
+      w: 4,
+      h: 12,
+      dmg: 10,
+      isLaser: false,
+      color: '#ffe066'
     });
+    sound.seShot();
+  } else if (lv === 1) {
+    // 1回目（約40秒）：上方向 3WAY（三方向ショット）
+    const angles = [-0.22, 0, 0.22];
+    angles.forEach(a => {
+      playerBullets.push({
+        x: player.x,
+        y: player.y - 16,
+        vx: Math.sin(a) * 440,
+        vy: -Math.cos(a) * 440,
+        w: 4,
+        h: 12,
+        dmg: 9,
+        isLaser: false,
+        color: '#66f7ff'
+      });
+    });
+    sound.seShot();
+  } else if (lv === 2) {
+    // 2回目（約80秒）：上方向 3WAY ＋ 下方向 1WAY（背面迎撃ショット追加）
+    const angles = [-0.24, 0, 0.24];
+    angles.forEach(a => {
+      playerBullets.push({
+        x: player.x,
+        y: player.y - 16,
+        vx: Math.sin(a) * 450,
+        vy: -Math.cos(a) * 450,
+        w: 4,
+        h: 12,
+        dmg: 10,
+        isLaser: false,
+        color: '#66f7ff'
+      });
+    });
+    // 下方向 1WAY（回り込み奇襲型 Type-D を迎撃）
+    playerBullets.push({
+      x: player.x,
+      y: player.y + 16,
+      vx: 0,
+      vy: 420,
+      w: 5,
+      h: 14,
+      dmg: 14,
+      isLaser: false,
+      color: '#ff9e44'
+    });
+    sound.seShot();
+  } else {
+    // 3回目（約120秒）：上方向 パルスレーザー砲（縦64px × 横4px の細長い単発レーザービームがピュン！と高速射出、約0.45秒間隔）
+    playerBullets.push({
+      x: player.x,
+      y: player.y - 40,
+      vx: 0,
+      vy: -760,
+      w: 4,
+      h: 64,
+      dmg: 48,
+      isLaser: true,
+      hitIds: new Set(), // 同一敵への多段ヒット制御用（高貫通ビーム）
+      color: '#ff3b8d'
+    });
+    // 背面迎撃も維持（戦略性キープ）
+    playerBullets.push({
+      x: player.x,
+      y: player.y + 16,
+      vx: 0,
+      vy: 420,
+      w: 5,
+      h: 14,
+      dmg: 14,
+      isLaser: false,
+      color: '#ff9e44'
+    });
+    sound.seLaser();
+  }
+}
 
-    /**
-     * ============================================================================
-     * 6. ゲーム開始・リセット・エフェクトヘルパー
-     * ============================================================================
-     */
-    function startGame() {
-      sound.initContext();
-      sound.loadAndPlayBgm();
+// ============================================================================
+// 8. ステージ進行＆ザコ敵4種・ステージボス生成
+// ============================================================================
+function spawnEnemyA() {
+  // Type-A（歩・基本編隊型）：直進降下＋単発狙い撃ち
+  const x = 28 + Math.random() * (LOGIC_W - 56);
+  enemies.push({
+    type: 'A',
+    x,
+    y: -20,
+    w: 24,
+    h: 24,
+    hp: 16,
+    maxHp: 16,
+    vy: 105 + Math.min(45, stageTime * 0.3),
+    vx: 0,
+    shootTimer: 0.9 + Math.random() * 0.8,
+    scoreVal: 150,
+    flashTimer: 0
+  });
+}
 
-      titleScreen.classList.add("hidden");
-      gameoverScreen.classList.add("hidden");
-      clearScreen.classList.add("hidden");
+function spawnEnemyB() {
+  // Type-B（と金・高速蛇行型）：サイン波で素早く左右に揺れながら突撃
+  const baseX = 50 + Math.random() * (LOGIC_W - 100);
+  enemies.push({
+    type: 'B',
+    x: baseX,
+    baseX,
+    y: -20,
+    w: 24,
+    h: 24,
+    hp: 14,
+    maxHp: 14,
+    vy: 145,
+    phase: Math.random() * Math.PI * 2,
+    amp: 55 + Math.random() * 25,
+    freq: 4.5,
+    shootTimer: 1.4,
+    scoreVal: 200,
+    flashTimer: 0
+  });
+}
 
-      stageTime = 0;
-      score = 0;
-      kills = 0;
-      shakeTimer = 0;
+function spawnEnemyC() {
+  // Type-C（飛車・重装甲ホバリング型）：耐久力やや高め・画面上部で停止して3WAY拡散弾
+  const targetY = 75 + Math.random() * 65;
+  const x = 45 + Math.random() * (LOGIC_W - 90);
+  enemies.push({
+    type: 'C',
+    x,
+    y: -24,
+    targetY,
+    w: 30,
+    h: 30,
+    hp: 55,
+    maxHp: 55,
+    vy: 95,
+    hoverTime: 5.5,
+    state: 'ENTER', // ENTER -> HOVER -> LEAVE
+    shootTimer: 1.1,
+    scoreVal: 450,
+    flashTimer: 0
+  });
+}
 
-      player.x = LOGICAL_W / 2;
-      player.y = LOGICAL_H - 95;
-      player.targetX = player.x;
-      player.targetY = player.y;
-      player.lives = 3;
-      player.powerLevel = 0;
-      player.invulnTimer = 1.5;
-      player.shootTimer = 0;
+function spawnEnemyD() {
+  // Type-D（桂馬・回り込み奇襲型）：画面端から回り込んで自機の後方へ抜ける動き
+  const fromLeft = Math.random() < 0.5;
+  const startX = fromLeft ? 20 : LOGIC_W - 20;
+  enemies.push({
+    type: 'D',
+    x: startX,
+    y: -20,
+    fromLeft,
+    w: 24,
+    h: 24,
+    hp: 20,
+    maxHp: 20,
+    vy: 165,
+    state: 'DIVE', // DIVE -> HOOK_BACK
+    shootTimer: 1.0,
+    scoreVal: 300,
+    flashTimer: 0
+  });
+}
+
+function spawnPowerItem(index) {
+  const labels = ["参段昇格！上3WAY弾", "五段昇格！背面迎撃追加", "竜王覚醒！パルスレーザー砲"];
+  powerItems.push({
+    x: LOGIC_W / 2 + (Math.random() - 0.5) * 100,
+    y: -20,
+    w: 20,
+    h: 20,
+    vy: 75,
+    phase: 0,
+    label: labels[index] || "パワーアップ！"
+  });
+  spawnFloatingText(LOGIC_W / 2, 110, "🍵 湯呑アイテム出現！", "#68d391");
+}
+
+function spawnStageBoss() {
+  boss = {
+    x: LOGIC_W / 2,
+    y: -60,
+    targetY: 98,
+    w: 64,
+    h: 64,
+    hp: 100,
+    maxHp: 1800,
+    state: 'ENTERING', // 'ENTERING'（無敵登場演出） -> 'FIGHT'
+    coreOpen: false,   // false: ガード閉鎖（無敵）, true: コア開放（弱点露出）
+    cycleTimer: 0,     // 独立タイマーでガード⇔コア開放を確実に交互切替
+    GUARD_DURATION: 3.4,
+    OPEN_DURATION: 4.6,
+    movePhase: 0,
+    attackTimer: 1.0,
+    patternIndex: 0,
+    flashTimer: 0
+  };
+  spawnFloatingText(LOGIC_W / 2, LOGIC_H * 0.4, "⚠️ 警告：八冠王 プロ棋士 降臨！", "#ff4d4d");
+}
+
+// ============================================================================
+// 9. 自機被弾処理（配列リセット後のループ即終了厳守）
+// ============================================================================
+function hitPlayer() {
+  if (player.invulnTimer > 0 || player.barrierActive) return;
+
+  sound.seExplosion();
+  spawnParticles(player.x, player.y, '#ffaa33', 24, 1.3);
+  player.lives--;
+  // 被弾時は敵弾をクリアしてリスポーン猶予を与える
+  enemyBullets = [];
+
+  if (player.lives <= 0) {
+    triggerGameOver();
+    return;
+  }
+
+  player.invulnTimer = 2.4;
+  player.x = LOGIC_W / 2;
+  player.y = LOGIC_H - 85;
+  spawnFloatingText(player.x, player.y - 20, `王将被弾！残り ${player.lives} 機`, "#ff6b6b");
+}
+
+// ============================================================================
+// 10. メイン更新ループ（update）
+// ============================================================================
+function update(dt) {
+  if (gameState !== 'PLAYING') return;
+
+  stageTime += dt;
+  bgScrollY = (bgScrollY + 55 * dt) % 40;
+
+  // PCキーボード移動処理
+  const kbSpeed = 240;
+  if (keys['ArrowLeft'] || keys['KeyA']) player.x -= kbSpeed * dt;
+  if (keys['ArrowRight'] || keys['KeyD']) player.x += kbSpeed * dt;
+  if (keys['ArrowUp'] || keys['KeyW']) player.y -= kbSpeed * dt;
+  if (keys['ArrowDown'] || keys['KeyS']) player.y += kbSpeed * dt;
+  player.x = Math.max(16, Math.min(LOGIC_W - 16, player.x));
+  player.y = Math.max(40, Math.min(LOGIC_H - 20, player.y));
+
+  // 自機タイマー更新
+  if (player.invulnTimer > 0) player.invulnTimer -= dt;
+  if (player.barrierActive) {
+    player.barrierTimer -= dt;
+    if (player.barrierTimer <= 0) {
       player.barrierActive = false;
-      player.barrierTimer = 0;
-      player.barrierCooldown = 0;
+      spawnFloatingText(player.x, player.y - 20, "バリア解除", "#94a3b8");
+    }
+  }
+  if (player.barrierCooldown > 0) {
+    player.barrierCooldown = Math.max(0, player.barrierCooldown - dt);
+  }
 
-      playerBullets = [];
-      enemies = [];
-      enemyBullets = [];
-      powerItems = [];
-      particles = [];
-      floatingTexts = [];
+  // 自機オートショット間隔（Lv3パルスレーザーは約0.45秒間隔）
+  const shotInterval = player.powerLevel === 3 ? 0.45 : 0.16;
+  player.shotTimer -= dt;
+  if (player.shotTimer <= 0) {
+    firePlayerWeapons();
+    player.shotTimer = shotInterval;
+  }
 
-      powerSpawnFlags = [false, false, false];
-      waveSpawnTimer = 0.8;
-      wavePatternIdx = 0;
-      boss = null;
-      bossWarningTimer = 0;
+  // パワーアイテム出現チェック（40秒・80秒・120秒）
+  for (let i = 0; i < ITEM_SPAWN_TIMES.length; i++) {
+    if (!spawnedItemFlags[i] && stageTime >= ITEM_SPAWN_TIMES[i]) {
+      spawnedItemFlags[i] = true;
+      spawnPowerItem(i);
+    }
+  }
 
-      gameState = STATE.PLAYING;
+  // ザコ敵ウェーブ出現（0:00〜2:20 = 140秒まで）
+  if (stageTime < BOSS_APPEAR_TIME) {
+    // 時間経過で徐々に密度アップ
+    const intensity = 1 + (stageTime / BOSS_APPEAR_TIME) * 0.9;
+
+    spawnTimerA -= dt * intensity;
+    if (spawnTimerA <= 0) {
+      spawnEnemyA();
+      spawnTimerA = 1.65;
     }
 
-    document.getElementById("start-btn").addEventListener("click", startGame);
-    document.getElementById("retry-go-btn").addEventListener("click", startGame);
-    document.getElementById("retry-cl-btn").addEventListener("click", startGame);
-
-    function triggerShake(duration, intensity) {
-      shakeTimer = Math.max(shakeTimer, duration);
-      shakeIntensity = Math.max(shakeIntensity, intensity);
-    }
-
-    function spawnExplosion(x, y, colors, count = 16, speedScale = 1) {
-      for (let i = 0; i < count; i++) {
-        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-        const spd = (40 + Math.random() * 140) * speedScale;
-        particles.push({
-          x,
-          y,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          life: 0.35 + Math.random() * 0.35,
-          maxLife: 0.7,
-          size: 2 + Math.floor(Math.random() * 3),
-          color: colors[Math.floor(Math.random() * colors.length)]
-        });
+    if (stageTime >= 15) {
+      spawnTimerB -= dt * intensity;
+      if (spawnTimerB <= 0) {
+        spawnEnemyB();
+        spawnTimerB = 2.6;
       }
     }
 
-    function addFloatingText(x, y, text, color = "#ffea00") {
-      floatingTexts.push({
-        x,
-        y,
-        text,
-        color,
-        life: 1.0
-      });
-    }
-
-    function formatTime(sec) {
-      const s = Math.max(0, Math.floor(sec));
-      const m = Math.floor(s / 60);
-      const r = s % 60;
-      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
-    }
-
-    /**
-     * ============================================================================
-     * 7. プレイヤー攻撃（初期・1段階3WAY・2段階+背面1WAY・3段階パルスレーザー）
-     * ============================================================================
-     */
-    function firePlayerWeapon() {
-      const px = player.x;
-      const py = player.y - 14;
-
-      if (player.powerLevel === 0) {
-        // 初期状態：上方向オート連射
-        playerBullets.push({
-          x: px,
-          y: py,
-          vx: 0,
-          vy: -540,
-          w: 4,
-          h: 14,
-          dmg: 14,
-          isLaser: false,
-          color: "#00f0ff"
-        });
-        sound.playSE("shoot");
-        player.shootTimer = 0.14;
-      } else if (player.powerLevel === 1) {
-        // 1回目取得：上方向 3WAY（三方向ショット）
-        const angles = [-0.22, 0, 0.22];
-        angles.forEach((ang) => {
-          playerBullets.push({
-            x: px,
-            y: py,
-            vx: Math.sin(ang) * 540,
-            vy: -Math.cos(ang) * 540,
-            w: 4,
-            h: 14,
-            dmg: 14,
-            isLaser: false,
-            color: "#38bdf8"
-          });
-        });
-        sound.playSE("shoot");
-        player.shootTimer = 0.14;
-      } else if (player.powerLevel === 2) {
-        // 2回目取得：上方向 3WAY ＋ 下方向 1WAY（背面迎撃ショット追加）
-        const angles = [-0.22, 0, 0.22];
-        angles.forEach((ang) => {
-          playerBullets.push({
-            x: px,
-            y: py,
-            vx: Math.sin(ang) * 550,
-            vy: -Math.cos(ang) * 550,
-            w: 4,
-            h: 14,
-            dmg: 15,
-            isLaser: false,
-            color: "#38bdf8"
-          });
-        });
-        // 背面迎撃ショット（下方向 1WAY）
-        playerBullets.push({
-          x: px,
-          y: player.y + 14,
-          vx: 0,
-          vy: 480,
-          w: 5,
-          h: 14,
-          dmg: 22,
-          isLaser: false,
-          color: "#ffea00"
-        });
-        sound.playSE("shoot");
-        player.shootTimer = 0.135;
-      } else {
-        // 3回目取得：上方向 パルスレーザー砲
-        // サイズ：縦64px × 横4px の細長い高威力ビーム1本が「ピュン！」と高速射出、約0.45秒間隔
-        playerBullets.push({
-          x: px,
-          y: player.y - 42,
-          vx: 0,
-          vy: -980,
-          w: 4,
-          h: 64,
-          dmg: 135,
-          isLaser: true,
-          hitIds: new Set(), // 同一敵への多段ヒット制御用
-          color: "#ff007f"
-        });
-        // 背面迎撃ショットも維持して背後奇襲敵に対応
-        playerBullets.push({
-          x: px,
-          y: player.y + 14,
-          vx: 0,
-          vy: 480,
-          w: 5,
-          h: 14,
-          dmg: 24,
-          isLaser: false,
-          color: "#ffea00"
-        });
-        sound.playSE("laser");
-        player.shootTimer = 0.45; // 厳守：約0.45秒のインターバル
+    if (stageTime >= 30) {
+      spawnTimerC -= dt * intensity;
+      if (spawnTimerC <= 0) {
+        spawnEnemyC();
+        spawnTimerC = 4.8;
       }
     }
 
-    /**
-     * ============================================================================
-     * 8. ザコ敵4種スポーン＆AI行動設計
-     * ============================================================================
-     */
-    function spawnEnemyWave(dt) {
-      if (stageTime >= 136) return; // ボス出現直前は新規ザコ湧き停止
-
-      waveSpawnTimer -= dt;
-      if (waveSpawnTimer > 0) return;
-
-      const difficulty = 1 + stageTime / 140;
-      const pattern = wavePatternIdx % 5;
-      wavePatternIdx++;
-
-      if (pattern === 0) {
-        // Type-A（手描きベース）：編隊を組んで直進・単発弾を撃つ基本敵
-        const cols = 4;
-        const startX = 55 + Math.random() * 60;
-        for (let i = 0; i < cols; i++) {
-          enemies.push({
-            id: Math.random(),
-            type: "A",
-            x: startX + i * 56,
-            y: -25 - i * 18,
-            w: 26,
-            h: 26,
-            hp: Math.round(24 * difficulty),
-            maxHp: Math.round(24 * difficulty),
-            vy: 105 + difficulty * 12,
-            vx: 0,
-            timer: 0,
-            fireTimer: 0.9 + i * 0.25,
-            scoreVal: 150
-          });
-        }
-        waveSpawnTimer = 3.1;
-      } else if (pattern === 1) {
-        // Type-B（AI追加①）：素早く左右にサイン波蛇行しながら突撃してくるスピード敵
-        const count = 3;
-        const baseX = 90 + Math.random() * (LOGICAL_W - 180);
-        for (let i = 0; i < count; i++) {
-          enemies.push({
-            id: Math.random(),
-            type: "B",
-            x: baseX,
-            baseX: baseX,
-            y: -25 - i * 38,
-            w: 24,
-            h: 24,
-            hp: Math.round(18 * difficulty),
-            maxHp: Math.round(18 * difficulty),
-            vy: 155 + difficulty * 18,
-            timer: i * 0.8,
-            freq: 4.2,
-            amp: 68,
-            fireTimer: 1.4,
-            scoreVal: 200
-          });
-        }
-        waveSpawnTimer = 2.9;
-      } else if (pattern === 2) {
-        // Type-C（AI追加②）：耐久力が高め、画面上部でホバリングして3WAY拡散弾を放つ重装甲敵
-        const positions = [95, LOGICAL_W - 95];
-        positions.forEach((px, idx) => {
-          enemies.push({
-            id: Math.random(),
-            type: "C",
-            x: px,
-            y: -32,
-            targetY: 95 + idx * 32,
-            w: 32,
-            h: 32,
-            hp: Math.round(85 * difficulty),
-            maxHp: Math.round(85 * difficulty),
-            vy: 90,
-            timer: 0,
-            hoverTime: 6.5,
-            fireTimer: 1.3 + idx * 0.5,
-            scoreVal: 450
-          });
-        });
-        waveSpawnTimer = 3.8;
-      } else if (pattern === 3) {
-        // Type-D（AI追加③）：画面端から自機の背後へ回り込む奇襲敵
-        // 2段階目強化（80秒以降）の下方向ショットで撃破しやすい設計
-        const fromLeft = Math.random() < 0.5;
-        for (let i = 0; i < 2; i++) {
-          enemies.push({
-            id: Math.random(),
-            type: "D",
-            x: fromLeft ? -20 : LOGICAL_W + 20,
-            y: LOGICAL_H - 165 + i * 34,
-            side: fromLeft ? 1 : -1,
-            w: 24,
-            h: 24,
-            hp: Math.round(28 * difficulty),
-            maxHp: Math.round(28 * difficulty),
-            state: "FLANK", // FLANK -> BEHIND -> ASCEND
-            timer: 0,
-            fireTimer: 1.2,
-            scoreVal: 300
-          });
-        }
-        waveSpawnTimer = 3.2;
-      } else {
-        // 混成ウェーブ（Type-A + Type-D奇襲）
-        enemies.push({
-          id: Math.random(),
-          type: "A",
-          x: LOGICAL_W * 0.3,
-          y: -24,
-          w: 26,
-          h: 26,
-          hp: Math.round(26 * difficulty),
-          maxHp: Math.round(26 * difficulty),
-          vy: 115,
-          vx: 0,
-          timer: 0,
-          fireTimer: 1.0,
-          scoreVal: 150
-        });
-        enemies.push({
-          id: Math.random(),
-          type: "A",
-          x: LOGICAL_W * 0.7,
-          y: -24,
-          w: 26,
-          h: 26,
-          hp: Math.round(26 * difficulty),
-          maxHp: Math.round(26 * difficulty),
-          vy: 115,
-          vx: 0,
-          timer: 0,
-          fireTimer: 1.0,
-          scoreVal: 150
-        });
-        enemies.push({
-          id: Math.random(),
-          type: "D",
-          x: LOGICAL_W + 18,
-          y: LOGICAL_H - 140,
-          side: -1,
-          w: 24,
-          h: 24,
-          hp: Math.round(28 * difficulty),
-          maxHp: Math.round(28 * difficulty),
-          state: "FLANK",
-          timer: 0,
-          fireTimer: 1.1,
-          scoreVal: 300
-        });
-        waveSpawnTimer = 3.0;
+    if (stageTime >= 55) {
+      spawnTimerD -= dt * intensity;
+      if (spawnTimerD <= 0) {
+        spawnEnemyD();
+        spawnTimerD = 3.6;
       }
     }
+  } else if (!boss) {
+    // 2:20（140秒）到達でステージボス出現
+    spawnStageBoss();
+  }
 
-    /**
-     * ============================================================================
-     * 9. プレイヤー被弾処理（厳守：配列クリア後は呼び出し元で即break/return）
-     * ============================================================================
-     */
-    function hitPlayer() {
-      if (player.barrierActive || player.invulnTimer > 0) return false;
-      if (gameState === STATE.GAMEOVER || gameState === STATE.CLEAR) return false;
+  // --------------------------------------------------------------------------
+  // パワーアイテム更新
+  // --------------------------------------------------------------------------
+  for (let i = powerItems.length - 1; i >= 0; i--) {
+    const it = powerItems[i];
+    it.y += it.vy * dt;
+    it.phase += dt * 4;
+    it.x += Math.sin(it.phase) * 28 * dt;
 
-      sound.playSE("explosion");
-      triggerShake(0.45, 9);
-      spawnExplosion(player.x, player.y, ["#ff2a55", "#ffea00", "#00f0ff", "#ffffff"], 28, 1.3);
-
-      player.lives -= 1;
-
-      // 画面上の敵弾をクリア（呼び出し元のループは必ず即座にbreak/returnすること）
-      enemyBullets = [];
-
-      if (player.lives <= 0) {
-        gameState = STATE.GAMEOVER;
-        sound.stopBgm();
-        document.getElementById("go-score").textContent = score.toLocaleString();
-        document.getElementById("go-kills").textContent = kills;
-        document.getElementById("go-time").textContent = formatTime(stageTime);
-        gameoverScreen.classList.remove("hidden");
-        return true;
-      }
-
-      // リスポーン無敵時間付与＆自機位置リセット
-      player.x = LOGICAL_W / 2;
-      player.y = LOGICAL_H - 95;
-      player.targetX = player.x;
-      player.targetY = player.y;
-      player.invulnTimer = 2.4;
-      addFloatingText(player.x, player.y - 24, `REMAINING: ${player.lives}`, "#ff5252");
-      return true;
+    // 取得判定
+    if (Math.hypot(it.x - player.x, it.y - player.y) < 26) {
+      player.powerLevel = Math.min(3, player.powerLevel + 1);
+      score += 1000;
+      sound.sePowerUp();
+      spawnParticles(it.x, it.y, '#68d391', 18, 1.1);
+      spawnFloatingText(player.x, player.y - 28, it.label, "#68d391");
+      powerItems.splice(i, 1);
+      continue;
     }
 
-    /**
-     * ============================================================================
-     * 10. メイン更新処理（逆順ループ＆安全ガード徹底）
-     * ============================================================================
-     */
-    function update(dt) {
-      // 背景スクロール（常に動作）
-      gridOffsetY = (gridOffsetY + 75 * dt) % 32;
-      for (let i = 0; i < stars.length; i++) {
-        stars[i].y += stars[i].speed * dt;
-        if (stars[i].y > LOGICAL_H) {
-          stars[i].y = 0;
-          stars[i].x = Math.random() * LOGICAL_W;
-        }
-      }
+    if (it.y > LOGIC_H + 30) {
+      powerItems.splice(i, 1);
+    }
+  }
 
-      if (shakeTimer > 0) {
-        shakeTimer = Math.max(0, shakeTimer - dt);
-      }
+  // --------------------------------------------------------------------------
+  // 自機弾更新
+  // --------------------------------------------------------------------------
+  for (let i = playerBullets.length - 1; i >= 0; i--) {
+    const b = playerBullets[i];
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
 
-      // パーティクル＆フローティングテキスト更新（逆順ループ）
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.life -= dt;
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-        }
-      }
-      for (let i = floatingTexts.length - 1; i >= 0; i--) {
-        const ft = floatingTexts[i];
-        ft.y -= 28 * dt;
-        ft.life -= dt;
-        if (ft.life <= 0) {
-          floatingTexts.splice(i, 1);
-        }
-      }
+    if (b.y < -80 || b.y > LOGIC_H + 40 || b.x < -30 || b.x > LOGIC_W + 30) {
+      playerBullets.splice(i, 1);
+      continue;
+    }
 
-      // プレイ中・ボス戦中以外はゲームロジック進行停止
-      if (
-        gameState !== STATE.PLAYING &&
-        gameState !== STATE.BOSS_WARNING &&
-        gameState !== STATE.BOSS_BATTLE
-      ) {
-        return;
-      }
+    let bulletConsumed = false;
 
-      stageTime += dt;
-
-      // 1) パワーアイテム出現チェック（約40秒・80秒・120秒時点の計3回）
-      for (let idx = 0; idx < POWER_SPAWN_TIMES.length; idx++) {
-        if (!powerSpawnFlags[idx] && stageTime >= POWER_SPAWN_TIMES[idx]) {
-          powerSpawnFlags[idx] = true;
-          powerItems.push({
-            x: 60 + Math.random() * (LOGICAL_W - 120),
-            y: -20,
-            vy: 78,
-            vx: (Math.random() < 0.5 ? -1 : 1) * 32,
-            w: 22,
-            h: 22,
-            pulse: 0
-          });
-          addFloatingText(LOGICAL_W / 2, 130, "POWER UNIT INCOMING!", "#ffea00");
-        }
-      }
-
-      // 2) ボス出現タイミング判定（2:20 = 140秒）
-      if (gameState === STATE.PLAYING && stageTime >= 140) {
-        gameState = STATE.BOSS_WARNING;
-        bossWarningTimer = 2.4;
-        boss = createBoss();
-        addFloatingText(LOGICAL_W / 2, LOGICAL_H * 0.35, "WARNING!! HUGE BATTLESHIP", "#ff2a55");
-      }
-
-      if (gameState === STATE.BOSS_WARNING) {
-        bossWarningTimer -= dt;
-        if (bossWarningTimer <= 0) {
-          gameState = STATE.BOSS_BATTLE;
-        }
-      }
-
-      // 3) 自機移動＆バリア更新
-      const kbSpeed = 260;
-      if (keys["ArrowLeft"] || keys["KeyA"]) player.targetX -= kbSpeed * dt;
-      if (keys["ArrowRight"] || keys["KeyD"]) player.targetX += kbSpeed * dt;
-      if (keys["ArrowUp"] || keys["KeyW"]) player.targetY -= kbSpeed * dt;
-      if (keys["ArrowDown"] || keys["KeyS"]) player.targetY += kbSpeed * dt;
-
-      player.targetX = Math.max(18, Math.min(LOGICAL_W - 18, player.targetX));
-      player.targetY = Math.max(40, Math.min(LOGICAL_H - 24, player.targetY));
-
-      // 指追従補間（レスポンス良く滑らかに追従）
-      const lerpFactor = 1 - Math.exp(-26 * dt);
-      player.x += (player.targetX - player.x) * lerpFactor;
-      player.y += (player.targetY - player.y) * lerpFactor;
-
-      if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
-      if (player.barrierCooldown > 0) player.barrierCooldown = Math.max(0, player.barrierCooldown - dt);
-      if (player.barrierActive) {
-        player.barrierTimer -= dt;
-        if (player.barrierTimer <= 0) {
-          player.barrierActive = false;
-        }
-      }
-
-      // 4) 自機オート射撃
-      player.shootTimer -= dt;
-      if (player.shootTimer <= 0) {
-        firePlayerWeapon();
-      }
-
-      // 5) 自機弾更新（逆順ループ）
-      for (let i = playerBullets.length - 1; i >= 0; i--) {
-        const b = playerBullets[i];
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-        if (b.y < -80 || b.y > LOGICAL_H + 40 || b.x < -30 || b.x > LOGICAL_W + 30) {
-          playerBullets.splice(i, 1);
-        }
-      }
-
-      // 6) パワーアイテム更新＆取得判定（逆順ループ）
-      for (let i = powerItems.length - 1; i >= 0; i--) {
-        const item = powerItems[i];
-        item.pulse += dt * 7;
-        item.x += item.vx * dt;
-        item.y += item.vy * dt;
-        if (item.x < 24 || item.x > LOGICAL_W - 24) {
-          item.vx *= -1;
-        }
-
-        const dist = Math.hypot(item.x - player.x, item.y - player.y);
-        if (dist < 26) {
-          powerItems.splice(i, 1);
-          sound.playSE("powerup");
-          score += 1000;
-          if (player.powerLevel < 3) {
-            player.powerLevel += 1;
-            const labels = [
-              "",
-              "3-WAY SHOT UNLOCKED!",
-              "REAR VULCAN UNLOCKED!",
-              "PULSE LASER UNLOCKED!"
-            ];
-            addFloatingText(player.x, player.y - 26, labels[player.powerLevel], "#ffea00");
-          } else {
-            addFloatingText(player.x, player.y - 26, "MAX POWER +1000", "#ffea00");
+    // ザコ敵との衝突判定
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      const e = enemies[j];
+      const halfW = (e.w + b.w) * 0.5;
+      const halfH = (e.h + b.h) * 0.5;
+      if (Math.abs(b.x - e.x) < halfW && Math.abs(b.y - e.y) < halfH) {
+        if (b.isLaser) {
+          // パルスレーザーは貫通するため、1発のレーザーにつき同じ敵へ1回大ダメージ
+          if (!b.hitIds.has(e)) {
+            b.hitIds.add(e);
+            e.hp -= b.dmg;
+            e.flashTimer = 0.08;
+            sound.seHit();
+            spawnParticles(e.x, e.y, '#ff66b2', 6, 0.7);
           }
-          continue;
+        } else {
+          e.hp -= b.dmg;
+          e.flashTimer = 0.08;
+          sound.seHit();
+          spawnParticles(b.x, b.y, b.color, 4, 0.5);
+          bulletConsumed = true;
         }
 
-        if (item.y > LOGICAL_H + 30) {
-          powerItems.splice(i, 1);
+        if (e.hp <= 0) {
+          score += e.scoreVal;
+          sound.seExplosion();
+          spawnParticles(e.x, e.y, '#ffd700', 14, 1.0);
+          enemies.splice(j, 1);
         }
+
+        if (bulletConsumed) break;
       }
+    }
 
-      // 7) ザコ敵ウェーブ生成＆更新（逆順ループ）
-      spawnEnemyWave(dt);
+    if (bulletConsumed) {
+      playerBullets.splice(i, 1);
+      continue;
+    }
 
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        e.timer += dt;
-
-        // タイプ別AI移動＆攻撃
-        if (e.type === "A") {
-          e.y += e.vy * dt;
-          e.fireTimer -= dt;
-          if (e.fireTimer <= 0 && e.y > 20 && e.y < LOGICAL_H - 140) {
-            e.fireTimer = 1.85;
-            const ang = Math.atan2(player.y - e.y, player.x - e.x);
-            const spd = 195;
-            enemyBullets.push({
-              x: e.x,
-              y: e.y + 12,
-              vx: Math.cos(ang) * spd,
-              vy: Math.sin(ang) * spd,
-              r: 4,
-              color: "#ff2a55"
-            });
+    // ステージボスとの衝突判定（厳守事項：登場無敵・ガード無効・コア開放時の広めヒット判定）
+    if (boss) {
+      if (boss.state === 'ENTERING') {
+        // 登場演出中かつHP充填完了前は完全無敵（弾きエフェクト）
+        if (Math.abs(b.x - boss.x) < 28 && Math.abs(b.y - boss.y) < 28) {
+          if (!b.isLaser) {
+            spawnParticles(b.x, b.y, '#94a3b8', 4, 0.5);
+            playerBullets.splice(i, 1);
           }
-        } else if (e.type === "B") {
-          // サイン波蛇行突撃
-          e.y += e.vy * dt;
-          e.x = e.baseX + Math.sin(e.timer * e.freq) * e.amp;
-          e.x = Math.max(18, Math.min(LOGICAL_W - 18, e.x));
-          e.fireTimer -= dt;
-          if (e.fireTimer <= 0 && e.y > 30 && e.y < LOGICAL_H - 160) {
-            e.fireTimer = 2.1;
-            enemyBullets.push({
-              x: e.x,
-              y: e.y + 10,
-              vx: 0,
-              vy: 235,
-              r: 4,
-              color: "#00f0ff"
-            });
-          }
-        } else if (e.type === "C") {
-          // 上部ホバリング＋3WAY拡散弾
-          if (e.y < e.targetY) {
-            e.y += e.vy * dt;
-          } else {
-            e.hoverTime -= dt;
-            e.x += Math.sin(e.timer * 1.8) * 28 * dt;
-            if (e.hoverTime <= 0) {
-              e.y += 120 * dt;
+        }
+      } else if (boss.state === 'FIGHT') {
+        if (!boss.coreOpen) {
+          // ガード閉鎖中：シールド部（幅44x高さ36）で攻撃を無効化して弾く
+          if (Math.abs(b.x - boss.x) < (24 + b.w * 0.5) && Math.abs(b.y - (boss.y + 12)) < (22 + b.h * 0.5)) {
+            sound.seGuard();
+            spawnParticles(b.x, b.y, '#cbd5e1', 5, 0.6);
+            if (!b.isLaser) {
+              playerBullets.splice(i, 1);
             }
           }
-          e.fireTimer -= dt;
-          if (e.fireTimer <= 0 && e.y >= e.targetY - 5 && e.hoverTime > 0) {
-            e.fireTimer = 2.0;
-            const baseAng = Math.atan2(player.y - e.y, player.x - e.x);
-            [-0.28, 0, 0.28].forEach((offset) => {
-              const a = baseAng + offset;
-              enemyBullets.push({
-                x: e.x,
-                y: e.y + 14,
-                vx: Math.cos(a) * 185,
-                vy: Math.sin(a) * 185,
-                r: 4.5,
-                color: "#ff9100"
-              });
-            });
-          }
-        } else if (e.type === "D") {
-          // 画面端から自機の背後へ回り込む奇襲敵
-          if (e.state === "FLANK") {
-            e.x += e.side * 155 * dt;
-            e.y += 45 * dt;
-            if ((e.side === 1 && e.x >= LOGICAL_W * 0.35) || (e.side === -1 && e.x <= LOGICAL_W * 0.65)) {
-              e.state = "BEHIND";
-            }
-          } else if (e.state === "BEHIND") {
-            // 自機の下側（背後）へ回り込み、下方向ショットで迎撃しやすい位置取り
-            const desiredY = Math.min(LOGICAL_H - 32, player.y + 68);
-            e.y += (desiredY - e.y) * 2.5 * dt;
-            e.x += (player.x - e.x) * 1.6 * dt;
-            if (e.timer > 4.2) {
-              e.state = "ASCEND";
-            }
-          } else {
-            e.y -= 160 * dt;
-          }
-          e.fireTimer -= dt;
-          if (e.fireTimer <= 0) {
-            e.fireTimer = 1.75;
-            const ang = Math.atan2(player.y - e.y, player.x - e.x);
-            enemyBullets.push({
-              x: e.x,
-              y: e.y,
-              vx: Math.cos(ang) * 175,
-              vy: Math.sin(ang) * 175,
-              r: 4,
-              color: "#10b981"
-            });
-          }
-        }
-
-        // 自機弾との当たり判定（逆順ループ）
-        let enemyDestroyed = false;
-        for (let j = playerBullets.length - 1; j >= 0; j--) {
-          const b = playerBullets[j];
-          if (
-            Math.abs(b.x - e.x) < (b.w + e.w) * 0.5 &&
-            Math.abs(b.y - e.y) < (b.h + e.h) * 0.5
-          ) {
+        } else {
+          // コア開放フェーズ中：初期ショット・3WAY・レーザーすべてが確実に当たる十分な広さのコア判定ボックス（幅44x高さ40）
+          const coreCenterY = boss.y + 12;
+          if (Math.abs(b.x - boss.x) < (22 + b.w * 0.5) && Math.abs(b.y - coreCenterY) < (20 + b.h * 0.5)) {
             if (b.isLaser) {
-              // パルスレーザーは高威力貫通（同じ敵に1回大ダメージ）
-              if (!b.hitIds.has(e.id)) {
-                b.hitIds.add(e.id);
-                e.hp -= b.dmg;
-                sound.playSE("hit");
+              if (!b.hitIds.has('BOSS_CORE')) {
+                b.hitIds.add('BOSS_CORE');
+                boss.hp -= b.dmg;
+                boss.flashTimer = 0.09;
+                score += 120;
+                sound.seHit();
+                spawnParticles(boss.x, coreCenterY, '#ff4d4d', 10, 0.9);
               }
             } else {
-              e.hp -= b.dmg;
-              playerBullets.splice(j, 1);
-              sound.playSE("hit");
+              boss.hp -= b.dmg;
+              boss.flashTimer = 0.08;
+              score += 30;
+              sound.seHit();
+              spawnParticles(b.x, b.y, '#ffd700', 6, 0.7);
+              playerBullets.splice(i, 1);
             }
 
-            if (e.hp <= 0) {
-              enemyDestroyed = true;
-              break;
-            }
-          }
-        }
-
-        if (enemyDestroyed) {
-          score += e.scoreVal;
-          kills += 1;
-          sound.playSE("explosion");
-          spawnExplosion(e.x, e.y, ["#ffea00", "#ff2a55", "#00f0ff"], 14, 0.9);
-          enemies.splice(i, 1);
-          continue;
-        }
-
-        // 自機との体当たり判定
-        const distToPlayer = Math.hypot(e.x - player.x, e.y - player.y);
-        if (distToPlayer < e.w * 0.42 + player.hitR) {
-          if (player.barrierActive) {
-            // 電磁バリアで体当たり無効化＆敵を撃破
-            score += e.scoreVal;
-            kills += 1;
-            sound.playSE("explosion");
-            spawnExplosion(e.x, e.y, ["#00f0ff", "#ffffff"], 14, 0.9);
-            enemies.splice(i, 1);
-            continue;
-          } else {
-            const didHit = hitPlayer();
-            if (didHit) {
-              // 配列状態変化・ゲームオーバー遷移の可能性があるため即座に安全終了
+            if (boss.hp <= 0) {
+              boss.hp = 0;
+              score += 15000;
+              sound.seBossDestroy();
+              spawnParticles(boss.x, boss.y, '#ffd700', 45, 1.8);
+              enemyBullets = [];
+              enemies = [];
+              boss = null;
+              setTimeout(() => {
+                triggerClear();
+              }, 950);
               return;
             }
           }
         }
+      }
+    }
+  }
 
-        // 画面外削除
-        if (e.y > LOGICAL_H + 50 || e.y < -80 || e.x < -60 || e.x > LOGICAL_W + 60) {
-          enemies.splice(i, 1);
+  // --------------------------------------------------------------------------
+  // ザコ敵更新（4種それぞれの挙動と弾幕）
+  // --------------------------------------------------------------------------
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (e.flashTimer > 0) e.flashTimer -= dt;
+
+    if (e.type === 'A') {
+      // Type-A：直進降下＋単発狙い撃ち
+      e.y += e.vy * dt;
+      e.shootTimer -= dt;
+      if (e.shootTimer <= 0 && e.y < player.y - 40) {
+        const ang = Math.atan2(player.y - e.y, player.x - e.x);
+        enemyBullets.push({
+          x: e.x,
+          y: e.y + 12,
+          vx: Math.cos(ang) * 155,
+          vy: Math.sin(ang) * 155,
+          r: 4,
+          color: '#ff6b6b'
+        });
+        e.shootTimer = 2.1;
+      }
+    } else if (e.type === 'B') {
+      // Type-B：サイン波で素早く左右に揺れながら突撃
+      e.y += e.vy * dt;
+      e.phase += e.freq * dt;
+      e.x = Math.max(20, Math.min(LOGIC_W - 20, e.baseX + Math.sin(e.phase) * e.amp));
+      e.shootTimer -= dt;
+      if (e.shootTimer <= 0 && e.y < LOGIC_H * 0.65) {
+        enemyBullets.push({
+          x: e.x,
+          y: e.y + 10,
+          vx: 0,
+          vy: 195,
+          r: 3.5,
+          color: '#ff9f43'
+        });
+        e.shootTimer = 1.6;
+      }
+    } else if (e.type === 'C') {
+      // Type-C：画面上部で停止して3WAY拡散弾を放つ
+      if (e.state === 'ENTER') {
+        e.y += e.vy * dt;
+        if (e.y >= e.targetY) {
+          e.y = e.targetY;
+          e.state = 'HOVER';
+        }
+      } else if (e.state === 'HOVER') {
+        e.hoverTime -= dt;
+        e.shootTimer -= dt;
+        if (e.shootTimer <= 0) {
+          const baseAng = Math.atan2(player.y - e.y, player.x - e.x);
+          [-0.28, 0, 0.28].forEach(offset => {
+            enemyBullets.push({
+              x: e.x,
+              y: e.y + 14,
+              vx: Math.cos(baseAng + offset) * 145,
+              vy: Math.sin(baseAng + offset) * 145,
+              r: 4,
+              color: '#54a0ff'
+            });
+          });
+          e.shootTimer = 1.85;
+        }
+        if (e.hoverTime <= 0) e.state = 'LEAVE';
+      } else {
+        e.y += 130 * dt;
+      }
+    } else if (e.type === 'D') {
+      // Type-D：画面端から回り込んで自機の後方へ抜け、下方向ショットで迎撃しやすい位置へ移動
+      e.y += e.vy * dt;
+      if (e.y > player.y + 25) {
+        // 自機の後方（画面下部）に回り込んだら中央へスライド
+        const targetX = player.x;
+        e.x += Math.sign(targetX - e.x) * 115 * dt;
+        e.vy = 45; // 下部で滞留して下方向ショットの好標的に
+        e.shootTimer -= dt;
+        if (e.shootTimer <= 0) {
+          // 後方から上向きに牽制弾を撃つ
+          enemyBullets.push({
+            x: e.x,
+            y: e.y - 12,
+            vx: 0,
+            vy: -145,
+            r: 4,
+            color: '#c56cf0'
+          });
+          e.shootTimer = 1.7;
+        }
+      }
+    }
+
+    // 自機との体当たり判定
+    if (Math.hypot(e.x - player.x, e.y - player.y) < (e.w * 0.38 + player.hitR)) {
+      if (player.barrierActive) {
+        // 電磁バリア展開中は敵を粉砕！
+        score += e.scoreVal;
+        sound.seExplosion();
+        spawnParticles(e.x, e.y, '#38bdf8', 14, 1.1);
+        enemies.splice(i, 1);
+        continue;
+      } else if (player.invulnTimer <= 0) {
+        enemies.splice(i, 1);
+        hitPlayer();
+        break; // ループ即終了（バグ防止設計厳守）
+      }
+    }
+
+    if (e.y > LOGIC_H + 40) {
+      enemies.splice(i, 1);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // ステージボス更新（登場無敵＆独立タイマーによるガード⇔コア開放サイクル）
+  // --------------------------------------------------------------------------
+  if (boss) {
+    if (boss.flashTimer > 0) boss.flashTimer -= dt;
+
+    if (boss.state === 'ENTERING') {
+      // 定位置まで降下し、HPバーが100%充填完了するまで完全無敵
+      if (boss.y < boss.targetY) {
+        boss.y = Math.min(boss.targetY, boss.y + 62 * dt);
+      }
+      boss.hp = Math.min(boss.maxHp, boss.hp + 680 * dt);
+      if (boss.y >= boss.targetY && boss.hp >= boss.maxHp) {
+        boss.hp = boss.maxHp;
+        boss.state = 'FIGHT';
+        boss.coreOpen = true; // 戦闘開始直後はコア開放で攻撃チャンス提示
+        boss.cycleTimer = 0;
+        spawnFloatingText(boss.x, boss.y + 42, "コア開放！今が攻め時！", "#ffd700");
+      }
+    } else if (boss.state === 'FIGHT') {
+      // 独立したタイマーでガード閉鎖 ⇔ コア開放を確実に交互切替
+      boss.cycleTimer += dt;
+      if (boss.coreOpen && boss.cycleTimer >= boss.OPEN_DURATION) {
+        boss.coreOpen = false;
+        boss.cycleTimer = 0;
+        sound.seGuard();
+        spawnFloatingText(boss.x, boss.y + 42, "鉄壁ガード展開！防御無効", "#94a3b8");
+      } else if (!boss.coreOpen && boss.cycleTimer >= boss.GUARD_DURATION) {
+        boss.coreOpen = true;
+        boss.cycleTimer = 0;
+        sound.seBarrier();
+        spawnFloatingText(boss.x, boss.y + 42, "弱点コア開放！集中攻撃！", "#ff4d4d");
+      }
+
+      // 左右優雅移動（棋士の風格）
+      boss.movePhase += dt * 1.15;
+      boss.x = LOGIC_W / 2 + Math.sin(boss.movePhase) * 95;
+
+      // 攻撃弾幕パターン（八大タイトル奥義）
+      boss.attackTimer -= dt;
+      if (boss.attackTimer <= 0) {
+        boss.patternIndex = (boss.patternIndex + 1) % 3;
+        if (boss.patternIndex === 0) {
+          // 5WAY扇状弾
+          const baseAng = Math.atan2(player.y - boss.y, player.x - boss.x);
+          for (let k = -2; k <= 2; k++) {
+            const a = baseAng + k * 0.22;
+            enemyBullets.push({
+              x: boss.x,
+              y: boss.y + 24,
+              vx: Math.cos(a) * 165,
+              vy: Math.sin(a) * 165,
+              r: 4.5,
+              color: '#ffd700'
+            });
+          }
+          boss.attackTimer = 1.25;
+        } else if (boss.patternIndex === 1) {
+          // 全方位12方向弾
+          for (let k = 0; k < 12; k++) {
+            const a = (Math.PI * 2 * k) / 12 + boss.movePhase;
+            enemyBullets.push({
+              x: boss.x,
+              y: boss.y + 10,
+              vx: Math.cos(a) * 140,
+              vy: Math.sin(a) * 140,
+              r: 4,
+              color: '#ff5252'
+            });
+          }
+          boss.attackTimer = 1.35;
+        } else {
+          // 自機狙い高速2連射
+          const baseAng = Math.atan2(player.y - boss.y, player.x - boss.x);
+          [-0.1, 0.1].forEach(off => {
+            enemyBullets.push({
+              x: boss.x,
+              y: boss.y + 26,
+              vx: Math.cos(baseAng + off) * 210,
+              vy: Math.sin(baseAng + off) * 210,
+              r: 4.5,
+              color: '#38bdf8'
+            });
+          });
+          boss.attackTimer = 1.1;
         }
       }
 
-      // 8) ステージボス更新（無敵登場充填 ＋ ガード／コア解放フェーズ切替）
-      if (boss && (gameState === STATE.BOSS_WARNING || gameState === STATE.BOSS_BATTLE)) {
-        if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
-
-        if (boss.entering) {
-          // 定位置まで降下
-          if (boss.y < boss.targetY) {
-            boss.y += 55 * dt;
-            if (boss.y >= boss.targetY) boss.y = boss.targetY;
-          } else {
-            // 定位置停止後、上部HPゲージが0% -> 100%へ充填完了するまで完全無敵
-            boss.hpFillProgress = Math.min(1, boss.hpFillProgress + dt * 0.55);
-            boss.hp = Math.floor(boss.maxHp * boss.hpFillProgress);
-            if (boss.hpFillProgress >= 1) {
-              boss.entering = false;
-              boss.hp = boss.maxHp;
-              boss.phase = "CORE_OPEN"; // 最初は弱点コア露出からスタートして爽快感演出
-              boss.phaseTimer = 0;
-              addFloatingText(boss.x, boss.y + 52, "WEAK CORE EXPOSED!", "#ff2a55");
-            }
-          }
-        } else {
-          // 戦闘中の左右移動＆フェーズ切替（約5秒ごとに GUARD <-> CORE_OPEN）
-          boss.moveTime += dt;
-          boss.x = LOGICAL_W / 2 + Math.sin(boss.moveTime * 1.1) * 78;
-
-          boss.phaseTimer += dt;
-          if (boss.phase === "GUARD" && boss.phaseTimer >= boss.guardDuration) {
-            boss.phase = "CORE_OPEN";
-            boss.phaseTimer = 0;
-            addFloatingText(boss.x, boss.y + 52, "CORE OPEN! SHOOT CENTER!", "#ff2a55");
-          } else if (boss.phase === "CORE_OPEN" && boss.phaseTimer >= boss.openDuration) {
-            boss.phase = "GUARD";
-            boss.phaseTimer = 0;
-            addFloatingText(boss.x, boss.y + 52, "SHIELD GUARD!", "#ffea00");
-          }
-
-          // ボス攻撃パターン
-          boss.attackTimer -= dt;
-          if (boss.attackTimer <= 0) {
-            if (boss.phase === "GUARD") {
-              // ガードフェーズ：左右巨大砲塔から狙い撃ち＋扇状弾幕（回避重視）
-              boss.attackTimer = 0.85;
-              [-36, 36].forEach((offsetX) => {
-                const sx = boss.x + offsetX;
-                const sy = boss.y + 34;
-                const baseAng = Math.atan2(player.y - sy, player.x - sx);
-                [-0.2, 0, 0.2].forEach((da) => {
-                  enemyBullets.push({
-                    x: sx,
-                    y: sy,
-                    vx: Math.cos(baseAng + da) * 205,
-                    vy: Math.sin(baseAng + da) * 205,
-                    r: 4.5,
-                    color: "#ff9100"
-                  });
-                });
-              });
-            } else {
-              // コア解放フェーズ：全方位リング弾（隙間を縫ってコアへ撃ち込む攻防）
-              boss.attackTimer = 1.15;
-              const ringCount = 12;
-              const baseRot = boss.moveTime * 1.5;
-              for (let k = 0; k < ringCount; k++) {
-                const a = baseRot + (Math.PI * 2 * k) / ringCount;
-                enemyBullets.push({
-                  x: boss.x,
-                  y: boss.y + boss.coreOffsetY,
-                  vx: Math.cos(a) * 165,
-                  vy: Math.sin(a) * 165,
-                  r: 4.5,
-                  color: "#ff2a55"
-                });
-              }
-            }
-          }
-        }
-
-        // 自機弾とボスの当たり判定（逆順ループ）
-        const coreX = boss.x;
-        const coreY = boss.y + boss.coreOffsetY;
-
-        for (let j = playerBullets.length - 1; j >= 0; j--) {
-          const b = playerBullets[j];
-
-          // ボス全体の矩形判定
-          if (
-            Math.abs(b.x - boss.x) < (b.w + boss.w * 0.86) * 0.5 &&
-            Math.abs(b.y - boss.y) < (b.h + boss.h * 0.78) * 0.5
-          ) {
-            // 登場完了＆HP充填100%になるまでは完全無敵
-            if (boss.entering) {
-              if (!b.isLaser) playerBullets.splice(j, 1);
-              continue;
-            }
-
-            // コア（弱点）への命中チェック
-            const hitCore =
-              Math.abs(b.x - coreX) < b.w * 0.5 + boss.coreRadius &&
-              Math.abs(b.y - coreY) < b.h * 0.5 + boss.coreRadius;
-
-            if (boss.phase === "CORE_OPEN" && hitCore) {
-              // コア解放フェーズ中に発光コアへ命中 → 大ダメージ！
-              if (b.isLaser) {
-                if (!b.hitIds.has("BOSS_CORE")) {
-                  b.hitIds.add("BOSS_CORE");
-                  boss.hp -= b.dmg * 1.35;
-                  boss.hitFlash = 0.08;
-                  sound.playSE("hit");
-                  spawnExplosion(coreX, coreY, ["#ff2a55", "#ffea00", "#ffffff"], 8, 0.7);
-                }
-              } else {
-                boss.hp -= b.dmg * 1.25;
-                boss.hitFlash = 0.06;
-                playerBullets.splice(j, 1);
-                sound.playSE("hit");
-                spawnExplosion(b.x, b.y, ["#ff2a55", "#ffea00"], 4, 0.5);
-              }
-            } else {
-              // ガードフェーズ中、またはコア以外の硬質装甲 → 弾き返し（ダメージ無効）
-              if (!b.isLaser) {
-                playerBullets.splice(j, 1);
-              } else if (b.hitIds.has("BOSS_GUARD")) {
-                continue;
-              } else {
-                b.hitIds.add("BOSS_GUARD");
-              }
-              sound.playSE("guard");
-              spawnExplosion(b.x, b.y, ["#94a3b8", "#00f0ff"], 3, 0.4);
-            }
-          }
-        }
-
-        // ボス撃破チェック
-        if (!boss.entering && boss.hp <= 0) {
-          boss.hp = 0;
-          sound.playSE("boss_explosion");
-          sound.stopBgm();
-          triggerShake(1.1, 14);
-          spawnExplosion(boss.x, boss.y, ["#ff2a55", "#ffea00", "#00f0ff", "#ffffff"], 55, 1.8);
-          spawnExplosion(boss.x - 28, boss.y + 15, ["#ff9100", "#ffffff"], 25, 1.4);
-          spawnExplosion(boss.x + 28, boss.y + 15, ["#ff9100", "#ffffff"], 25, 1.4);
-
-          const lifeBonus = player.lives * 3000;
-          score += 10000 + lifeBonus;
-          kills += 1;
-
-          // クリア画面へ遷移
-          gameState = STATE.CLEAR;
-          enemyBullets = [];
-          enemies = [];
-          sound.playSE("clear");
-
-          document.getElementById("cl-score").textContent = score.toLocaleString();
-          document.getElementById("cl-kills").textContent = kills;
-          document.getElementById("cl-time").textContent = formatTime(stageTime);
-          document.getElementById("cl-bonus").textContent = `+${lifeBonus.toLocaleString()}`;
-          clearScreen.classList.remove("hidden");
+      // ボス本体との接触判定
+      if (Math.hypot(boss.x - player.x, boss.y - player.y) < (28 + player.hitR)) {
+        if (!player.barrierActive && player.invulnTimer <= 0) {
+          hitPlayer();
           return;
         }
       }
+    }
+  }
 
-      // 9) 敵弾更新＆プレイヤー被弾判定（厳守：逆順ループ ＋ hitPlayer後は即break）
-      for (let i = enemyBullets.length - 1; i >= 0; i--) {
-        const eb = enemyBullets[i];
-        eb.x += eb.vx * dt;
-        eb.y += eb.vy * dt;
+  // --------------------------------------------------------------------------
+  // 敵弾更新（配列リセット時は即 break でエラー完全防止）
+  // --------------------------------------------------------------------------
+  for (let i = enemyBullets.length - 1; i >= 0; i--) {
+    const eb = enemyBullets[i];
+    eb.x += eb.vx * dt;
+    eb.y += eb.vy * dt;
 
-        const dist = Math.hypot(eb.x - player.x, eb.y - player.y);
-
-        // 電磁バリア展開中は敵弾を消滅させる
-        if (player.barrierActive && dist < 34 + eb.r) {
-          spawnExplosion(eb.x, eb.y, ["#00f0ff", "#ffffff"], 4, 0.5);
-          enemyBullets.splice(i, 1);
-          continue;
-        }
-
-        // 自機被弾判定
-        if (dist < player.hitR + eb.r) {
-          const didHit = hitPlayer();
-          if (didHit) {
-            // hitPlayer() 内で enemyBullets = [] にリセットされるため、必ず即座にbreak！
-            break;
-          }
-        }
-
-        if (eb.y > LOGICAL_H + 20 || eb.y < -20 || eb.x < -20 || eb.x > LOGICAL_W + 20) {
-          enemyBullets.splice(i, 1);
-        }
-      }
+    if (eb.x < -20 || eb.x > LOGIC_W + 20 || eb.y < -20 || eb.y > LOGIC_H + 20) {
+      enemyBullets.splice(i, 1);
+      continue;
     }
 
-    /**
-     * ============================================================================
-     * 11. 描画レンダリング（ドット絵・UI・ゲージ・ボスフェーズ演出）
-     * ============================================================================
-     */
-    function render() {
-      const scaleX = canvas.width / LOGICAL_W;
-      const scaleY = canvas.height / LOGICAL_H;
+    const dist = Math.hypot(eb.x - player.x, eb.y - player.y);
+    if (player.barrierActive && dist < 24 + eb.r) {
+      // 電磁バリアで敵弾を無効化＆ボーナススコア
+      score += 20;
+      spawnParticles(eb.x, eb.y, '#38bdf8', 4, 0.5);
+      enemyBullets.splice(i, 1);
+      continue;
+    }
 
+    if (dist < player.hitR + eb.r) {
+      hitPlayer();
+      break; // hitPlayer内で enemyBullets = [] が実行されるため即座にループ終了！
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // パーティクル＆フローティングテキスト更新
+  // --------------------------------------------------------------------------
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+}
+
+// ============================================================================
+// 11. 描画ループ（render）
+// ============================================================================
+function render() {
+  ctx.save();
+  ctx.scale(canvas.width / LOGIC_W, canvas.height / LOGIC_H);
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. 背景（将棋盤の升目＋黄金の八大タイトル紋章スクロール）
+  ctx.fillStyle = '#1c130a';
+  ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+
+  // 薄い木目グラデーション
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGIC_H);
+  bgGrad.addColorStop(0, '#140d06');
+  bgGrad.addColorStop(0.5, '#26190d');
+  bgGrad.addColorStop(1, '#120b05');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+
+  // 将棋盤グリッド線
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.14)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= LOGIC_W; x += 40) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, LOGIC_H);
+    ctx.stroke();
+  }
+  for (let y = bgScrollY - 40; y <= LOGIC_H; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(LOGIC_W, y);
+    ctx.stroke();
+  }
+
+  // 星（将棋盤の四隅の星点）
+  ctx.fillStyle = 'rgba(255, 215, 0, 0.28)';
+  for (let y = bgScrollY - 40; y <= LOGIC_H; y += 120) {
+    ctx.fillRect(118, y - 2, 4, 4);
+    ctx.fillRect(238, y - 2, 4, 4);
+  }
+
+  // 2. パワーアイテム（湯呑み＋視認性の高い発光演出）
+  const nowSec = performance.now() * 0.001;
+  for (const it of powerItems) {
+    const pulse = 0.65 + Math.sin(nowSec * 9) * 0.35;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(it.x, it.y, 16 + pulse * 4, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(104, 211, 145, ${0.28 * pulse})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 235, 120, ${0.85 * pulse})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.drawImage(SPRITE_ITEM, Math.round(it.x - it.w / 2), Math.round(it.y - it.h / 2));
+    ctx.restore();
+  }
+
+  // 3. ザコ敵描画
+  for (const e of enemies) {
+    ctx.save();
+    if (e.flashTimer > 0) {
+      ctx.filter = 'brightness(2.5)';
+    }
+    let spr = SPRITE_ENEMY_A;
+    if (e.type === 'B') spr = SPRITE_ENEMY_B;
+    else if (e.type === 'C') spr = SPRITE_ENEMY_C;
+    else if (e.type === 'D') spr = SPRITE_ENEMY_D;
+
+    ctx.drawImage(spr, Math.round(e.x - e.w / 2), Math.round(e.y - e.h / 2));
+    ctx.restore();
+  }
+
+  // 4. ステージボス描画
+  if (boss) {
+    ctx.save();
+    if (boss.flashTimer > 0) {
+      ctx.filter = 'brightness(2.2)';
+    }
+    const bossSpr = boss.coreOpen ? SPRITE_BOSS_OPEN : SPRITE_BOSS_GUARD;
+    ctx.drawImage(bossSpr, Math.round(boss.x - boss.w / 2), Math.round(boss.y - boss.h / 2));
+    ctx.restore();
+
+    // コア開放中はターゲットマーカーを強調発光表示
+    if (boss.state === 'FIGHT' && boss.coreOpen) {
+      const pulse = 0.6 + Math.sin(nowSec * 14) * 0.4;
+      ctx.strokeStyle = `rgba(255, 77, 77, ${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(boss.x - 21, boss.y - 7, 42, 38);
+    }
+
+    // ボスHPバー＆フェーズ表示（画面上部）
+    const barW = LOGIC_W - 40;
+    const barH = 10;
+    const bx = 20;
+    const by = 44;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.fillRect(bx - 2, by - 2, barW + 4, barH + 4);
+    const ratio = Math.max(0, boss.hp / boss.maxHp);
+    ctx.fillStyle = boss.state === 'ENTERING' ? '#94a3b8' : (boss.coreOpen ? '#ff3b3b' : '#38bdf8');
+    ctx.fillRect(bx, by, barW * ratio, barH);
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx - 2, by - 2, barW + 4, barH + 4);
+
+    ctx.fillStyle = '#fff5d6';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'left';
+    const statusLabel = boss.state === 'ENTERING'
+      ? '【登場演出中・無敵】'
+      : (boss.coreOpen ? '【弱点コア開放中！】' : '【鉄壁ガード中】');
+    ctx.fillText(`BOSS: 八冠王 プロ棋士 ${statusLabel}`, bx, by - 5);
+  }
+
+  // 5. 自機弾（パルスレーザーは縦64px×横4pxの鋭い発光ビーム）
+  for (const b of playerBullets) {
+    if (b.isLaser) {
+      ctx.fillStyle = 'rgba(255, 59, 141, 0.38)';
+      ctx.fillRect(Math.round(b.x - 4), Math.round(b.y - b.h / 2), 8, b.h);
+      ctx.fillStyle = '#ff3b8d';
+      ctx.fillRect(Math.round(b.x - b.w / 2), Math.round(b.y - b.h / 2), b.w, b.h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - b.h / 2 + 2), 2, b.h - 4);
+    } else {
+      ctx.fillStyle = b.color;
+      ctx.fillRect(Math.round(b.x - b.w / 2), Math.round(b.y - b.h / 2), b.w, b.h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - b.h / 2 + 1), 2, b.h - 2);
+    }
+  }
+
+  // 6. 自機（王将）描画＋電磁バリア演出
+  if (gameState === 'PLAYING') {
+    const blink = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0;
+    if (!blink) {
+      ctx.drawImage(SPRITE_PLAYER, Math.round(player.x - player.w / 2), Math.round(player.y - player.h / 2));
+      // 精密当たり判定コア表示
+      ctx.fillStyle = '#ff3b3b';
+      ctx.fillRect(Math.round(player.x - 2), Math.round(player.y - 2), 4, 4);
+    }
+
+    // 電磁バリアリング
+    if (player.barrierActive) {
+      const bPulse = 0.7 + Math.sin(nowSec * 18) * 0.3;
       ctx.save();
-      ctx.scale(scaleX, scaleY);
-      ctx.imageSmoothingEnabled = false;
-
-      // 画面シェイク適用
-      if (shakeTimer > 0) {
-        const sx = (Math.random() - 0.5) * shakeIntensity * 2;
-        const sy = (Math.random() - 0.5) * shakeIntensity * 2;
-        ctx.translate(sx, sy);
-      }
-
-      // 背景クリア
-      ctx.fillStyle = "#060918";
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-
-      // サイバー空間パースグリッド
-      ctx.strokeStyle = "rgba(0, 229, 255, 0.08)";
-      ctx.lineWidth = 1;
-      for (let x = 0; x <= LOGICAL_W; x += 32) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, LOGICAL_H);
-        ctx.stroke();
-      }
-      for (let y = gridOffsetY - 32; y <= LOGICAL_H; y += 32) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(LOGICAL_W, y);
-        ctx.stroke();
-      }
-
-      // 星空スクロール
-      for (let i = 0; i < stars.length; i++) {
-        const s = stars[i];
-        ctx.fillStyle = s.color;
-        ctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.size, s.size);
-      }
-
-      // パワーアイテム描画（発光オーラ付きドット絵）
-      for (let i = 0; i < powerItems.length; i++) {
-        const item = powerItems[i];
-        const glowR = 16 + Math.sin(item.pulse) * 4;
-        const grad = ctx.createRadialGradient(item.x, item.y, 2, item.x, item.y, glowR);
-        grad.addColorStop(0, "rgba(255, 234, 0, 0.85)");
-        grad.addColorStop(1, "rgba(255, 109, 0, 0)");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(item.x, item.y, glowR, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.drawImage(Sprites.powerItem, Math.floor(item.x - 12), Math.floor(item.y - 12), 24, 24);
-      }
-
-      // ザコ敵描画
-      for (let i = 0; i < enemies.length; i++) {
-        const e = enemies[i];
-        let spr = Sprites.enemyA;
-        if (e.type === "B") spr = Sprites.enemyB;
-        else if (e.type === "C") spr = Sprites.enemyC;
-        else if (e.type === "D") spr = Sprites.enemyD;
-
-        ctx.drawImage(spr, Math.floor(e.x - e.w / 2), Math.floor(e.y - e.h / 2), e.w, e.h);
-      }
-
-      // ステージボス描画
-      if (boss && gameState !== STATE.CLEAR) {
-        ctx.save();
-        if (boss.hitFlash > 0) {
-          ctx.filter = "brightness(2.2)";
-        }
-        ctx.drawImage(
-          Sprites.boss,
-          Math.floor(boss.x - boss.w / 2),
-          Math.floor(boss.y - boss.h / 2),
-          boss.w,
-          boss.h
-        );
-        ctx.restore();
-
-        // ボスのコア演出（ガード閉鎖 vs コア解放・赤く発光露出）
-        const coreX = Math.floor(boss.x);
-        const coreY = Math.floor(boss.y + boss.coreOffsetY);
-
-        if (boss.entering || boss.phase === "GUARD") {
-          // ガードフェーズ：鉄壁の装甲シャッター閉鎖
-          ctx.fillStyle = "#475569";
-          ctx.fillRect(coreX - 12, coreY - 12, 24, 24);
-          ctx.strokeStyle = "#94a3b8";
-          ctx.lineWidth = 2;
-          ctx.strokeRect(coreX - 12, coreY - 12, 24, 24);
-          // シャッター中央スリット
-          ctx.beginPath();
-          ctx.moveTo(coreX, coreY - 12);
-          ctx.lineTo(coreX, coreY + 12);
-          ctx.stroke();
-        } else {
-          // コア解放フェーズ：赤く激しく脈動発光する弱点コア
-          const pulse = Math.sin(performance.now() * 0.02) * 3;
-          const grad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, 20 + pulse);
-          grad.addColorStop(0, "#ffffff");
-          grad.addColorStop(0.35, "#ff1744");
-          grad.addColorStop(1, "rgba(255, 23, 68, 0)");
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(coreX, coreY, 20 + pulse, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = "#ff1744";
-          ctx.fillRect(coreX - 8, coreY - 8, 16, 16);
-          ctx.fillStyle = "#ffea00";
-          ctx.fillRect(coreX - 4, coreY - 4, 8, 8);
-        }
-      }
-
-      // 自機描画（無敵点滅対応）
-      if (gameState !== STATE.GAMEOVER) {
-        const blink = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 18) % 2 === 0;
-        if (!blink) {
-          // ジェット噴射炎アニメーション
-          const flameH = 6 + Math.floor(Math.random() * 5);
-          ctx.fillStyle = "#00f0ff";
-          ctx.fillRect(Math.floor(player.x - 6), Math.floor(player.y + 12), 3, flameH);
-          ctx.fillRect(Math.floor(player.x + 3), Math.floor(player.y + 12), 3, flameH);
-
-          ctx.drawImage(
-            Sprites.player,
-            Math.floor(player.x - player.w / 2),
-            Math.floor(player.y - player.h / 2),
-            player.w,
-            player.h
-          );
-
-          // 精密当たり判定コア表示
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(Math.floor(player.x - 1.5), Math.floor(player.y - 1.5), 3, 3);
-        }
-
-        // 電磁バリア展開エフェクト
-        if (player.barrierActive) {
-          const bPulse = Math.sin(performance.now() * 0.03) * 2;
-          ctx.strokeStyle = "#00f0ff";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(player.x, player.y, 30 + bPulse, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.fillStyle = "rgba(0, 240, 255, 0.16)";
-          ctx.beginPath();
-          ctx.arc(player.x, player.y, 30 + bPulse, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // 自機ショット＆パルスレーザー描画
-      for (let i = 0; i < playerBullets.length; i++) {
-        const b = playerBullets[i];
-        if (b.isLaser) {
-          // 縦64px × 横4px の高威力パルスレーザー（外側発光オーラ＋白熱コア）
-          ctx.fillStyle = "rgba(255, 0, 127, 0.45)";
-          ctx.fillRect(Math.floor(b.x - 4), Math.floor(b.y - b.h / 2), 8, b.h);
-          ctx.fillStyle = "#ff007f";
-          ctx.fillRect(Math.floor(b.x - b.w / 2), Math.floor(b.y - b.h / 2), b.w, b.h);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(Math.floor(b.x - 1), Math.floor(b.y - b.h / 2 + 2), 2, b.h - 4);
-        } else {
-          ctx.fillStyle = b.color;
-          ctx.fillRect(Math.floor(b.x - b.w / 2), Math.floor(b.y - b.h / 2), b.w, b.h);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(Math.floor(b.x - 1), Math.floor(b.y - b.h / 2 + 2), 2, b.h - 4);
-        }
-      }
-
-      // 敵弾描画
-      for (let i = 0; i < enemyBullets.length; i++) {
-        const eb = enemyBullets[i];
-        ctx.fillStyle = eb.color;
-        ctx.beginPath();
-        ctx.arc(eb.x, eb.y, eb.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(eb.x, eb.y, eb.r * 0.45, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 爆発パーティクル描画
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        ctx.fillStyle = p.color;
-        ctx.fillRect(Math.floor(p.x - p.size / 2), Math.floor(p.y - p.size / 2), p.size, p.size);
-      }
-
-      // フローティングテキスト描画
-      ctx.font = "bold 11px 'Courier New', monospace";
-      ctx.textAlign = "center";
-      for (let i = 0; i < floatingTexts.length; i++) {
-        const ft = floatingTexts[i];
-        ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, ft.x, ft.y);
-      }
-
-      // HUD（スコア・時間・残機・バリアクールタイム・ボスHPバー）
-      drawHUD();
-
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, 24, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.22 * bPulse})`;
+      ctx.fill();
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
       ctx.restore();
     }
+  }
 
-    function drawHUD() {
-      // 上部ステータスバー
-      ctx.fillStyle = "rgba(4, 8, 22, 0.72)";
-      ctx.fillRect(0, 0, LOGICAL_W, 38);
+  // 7. 敵弾描画
+  for (const eb of enemyBullets) {
+    ctx.beginPath();
+    ctx.arc(eb.x, eb.y, eb.r, 0, Math.PI * 2);
+    ctx.fillStyle = eb.color;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(eb.x, eb.y, eb.r * 0.45, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
 
-      ctx.textAlign = "left";
-      ctx.font = "bold 11px 'Courier New', monospace";
-      ctx.fillStyle = "#8be9fd";
-      ctx.fillText("SCORE", 10, 14);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 13px 'Courier New', monospace";
-      ctx.fillText(String(score).padStart(7, "0"), 10, 29);
+  // 8. パーティクル＆フローティングテキスト
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
 
-      // 中央タイマー（03:00 ステージ進行目安）
-      ctx.textAlign = "center";
-      ctx.font = "bold 11px 'Courier New', monospace";
-      ctx.fillStyle = "#ffea00";
-      ctx.fillText("TIME", LOGICAL_W / 2 - 22, 14);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 13px 'Courier New', monospace";
-      ctx.fillText(formatTime(stageTime), LOGICAL_W / 2 - 22, 29);
+  for (const ft of floatingTexts) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#000000';
+    ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
 
-      // 武装レベル表示
-      const wpNames = ["LV1:NORMAL", "LV2:3-WAY", "LV3:3W+REAR", "MAX:LASER"];
-      ctx.font = "bold 10px 'Courier New', monospace";
-      ctx.fillStyle = player.powerLevel === 3 ? "#ff2a55" : "#00f0ff";
-      ctx.fillText(wpNames[player.powerLevel], LOGICAL_W / 2 + 54, 29);
+  // 9. HUD（スコア・タイム・八大タイトル段位・残機・電磁バリアクールタイムゲージ）
+  if (gameState === 'PLAYING') {
+    ctx.fillStyle = 'rgba(15, 10, 5, 0.72)';
+    ctx.fillRect(0, 0, LOGIC_W, 34);
 
-      // ボス出現中の上部HPゲージ＆フェーズインジケーター
-      if (boss && (gameState === STATE.BOSS_WARNING || gameState === STATE.BOSS_BATTLE)) {
-        const barW = LOGICAL_W - 24;
-        const barH = 10;
-        const bx = 12;
-        const by = 44;
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`SCORE: ${String(score).padStart(7, '0')}`, 10, 14);
 
-        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
-        ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+    // 現在の段位（パワーレベル連動）
+    const rankNames = ["初段(1WAY)", "参段(3WAY)", "五段(前後弾)", "竜王(PULSE LASER)"];
+    ctx.fillStyle = '#68d391';
+    ctx.fillText(`武装: ${rankNames[player.powerLevel]}`, 10, 28);
 
-        const ratio = Math.max(0, Math.min(1, boss.hp / boss.maxHp));
-        ctx.fillStyle = boss.entering
-          ? "#00f0ff"
-          : boss.phase === "CORE_OPEN"
-          ? "#ff1744"
-          : "#ff9100";
-        ctx.fillRect(bx, by, barW * ratio, barH);
+    // 経過時間（0:00〜3:00）
+    const m = String(Math.floor(stageTime / 60)).padStart(2, '0');
+    const s = String(Math.floor(stageTime % 60)).padStart(2, '0');
+    ctx.fillStyle = '#fff5d6';
+    ctx.textAlign = 'center';
+    ctx.fillText(`TIME ${m}:${s}`, LOGIC_W / 2 + 12, 14);
 
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx, by, barW, barH);
-
-        ctx.textAlign = "center";
-        ctx.font = "bold 10px 'Courier New', monospace";
-        if (boss.entering) {
-          ctx.fillStyle = "#00f0ff";
-          ctx.fillText("CHARGING SYSTEM... [INVINCIBLE]", LOGICAL_W / 2, by + 21);
-        } else if (boss.phase === "CORE_OPEN") {
-          ctx.fillStyle = "#ff2a55";
-          ctx.fillText("▼ CORE EXPOSED - ATTACK NOW! ▼", LOGICAL_W / 2, by + 21);
-        } else {
-          ctx.fillStyle = "#ffea00";
-          ctx.fillText("■ ARMOR GUARD - EVADE ATTACKS ■", LOGICAL_W / 2, by + 21);
-        }
-      }
-
-      // 下部ステータス（残機アイコン ＋ 電磁バリアクールタイムゲージ）
-      ctx.textAlign = "left";
-      ctx.font = "bold 11px 'Courier New', monospace";
-      ctx.fillStyle = "#8be9fd";
-      ctx.fillText("LIFE:", 10, LOGICAL_H - 12);
-      for (let i = 0; i < player.lives; i++) {
-        ctx.drawImage(Sprites.player, 48 + i * 18, LOGICAL_H - 24, 15, 15);
-      }
-
-      // 電磁バリアゲージ（右下）
-      const gW = 92;
-      const gH = 8;
-      const gx = LOGICAL_W - gW - 10;
-      const gy = LOGICAL_H - 19;
-
-      ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-      ctx.fillRect(gx, gy, gW, gH);
-
-      let bRatio = 1;
-      let bColor = "#00f0ff";
-      let bLabel = "BARRIER READY";
-
-      if (player.barrierActive) {
-        bRatio = player.barrierTimer / player.barrierDuration;
-        bColor = "#ffffff";
-        bLabel = "ACTIVE!";
-      } else if (player.barrierCooldown > 0) {
-        bRatio = 1 - player.barrierCooldown / player.barrierMaxCooldown;
-        bColor = "#475569";
-        bLabel = "RECHARGING";
-      }
-
-      ctx.fillStyle = bColor;
-      ctx.fillRect(gx, gy, gW * Math.max(0, Math.min(1, bRatio)), gH);
-      ctx.strokeStyle = "#00f0ff";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(gx, gy, gW, gH);
-
-      ctx.textAlign = "right";
-      ctx.font = "bold 9px 'Courier New', monospace";
-      ctx.fillStyle = bColor;
-      ctx.fillText(bLabel, LOGICAL_W - 10, gy - 3);
+    // 残機アイコン（王将ミニ駒）
+    for (let l = 0; l < player.lives; l++) {
+      ctx.drawImage(SPRITE_PLAYER, 150 + l * 15, 17, 13, 13);
     }
 
-    /**
-     * ============================================================================
-     * 12. メインゲームループ（window.onload起動）
-     * ============================================================================
-     */
-    function gameLoop(timestamp) {
-      if (!lastTimestamp) lastTimestamp = timestamp;
-      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
-      lastTimestamp = timestamp;
+    // 画面左下：電磁バリア・クールタイムゲージ
+    const gX = 10;
+    const gY = LOGIC_H - 18;
+    const gW = 128;
+    const gH = 10;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.fillRect(gX, gY, gW, gH);
 
-      update(dt);
-      render();
-
-      requestAnimationFrame(gameLoop);
+    let barRatio = 1;
+    let barColor = '#38bdf8';
+    let barLabel = 'BARRIER READY (W-TAP)';
+    if (player.barrierActive) {
+      barRatio = player.barrierTimer / player.BARRIER_DURATION;
+      barColor = '#fde047';
+      barLabel = 'BARRIER ACTIVE!!';
+    } else if (player.barrierCooldown > 0) {
+      barRatio = 1 - (player.barrierCooldown / player.BARRIER_COOLDOWN_MAX);
+      barColor = '#64748b';
+      barLabel = 'RECHARGING...';
     }
+    ctx.fillStyle = barColor;
+    ctx.fillRect(gX + 1, gY + 1, (gW - 2) * Math.max(0, Math.min(1, barRatio)), gH - 2);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(gX, gY, gW, gH);
 
-    window.onload = function () {
-      resizeCanvas();
-      requestAnimationFrame(gameLoop);
-    };
-  </script>
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(barLabel, gX, gY - 3);
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// 12. メインアニメーションループ起動
+// ============================================================================
+function gameLoop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+  lastTime = timestamp;
+
+  update(dt);
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+  resizeCanvas();
+  requestAnimationFrame(gameLoop);
+};
+</script>
 </body>
 </html>
