@@ -42,7 +42,7 @@
 
 [CYBER UFO VS BAT LOAD（Neon）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(1).html)
 
-[CYBER NEXUS 3030（レトロアーケード宇宙・サイバー空間）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(2).html)
+[EIGHT CROWNS（Hydrogen）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(2).html)
 
 ---
 
