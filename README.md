@@ -1,4 +1,4 @@
-# 📐 STG青写真メーカー (STG Blueprint Maker) v1.0
+# 📐 STG青写真メーカー (STG Blueprint Maker) v1.2
 
 指一本のお絵描き（落書き）から、Gemini専用のプロンプト＆設計データ（**STG青写真**）を錬成するブラウザツールです。  
 出力された呪文（または `stg_blueprint.json`）を Gemini に渡してCanvasで実行するだけで、描いたイラストがドット絵に清書され、その場で遊べる**1ステージ完結型・3分間の縦スクロールシューティングゲーム**が完成します。
@@ -53,8 +53,9 @@
 ```text
 stg_blueprint_maker/
 ├── stg_blueprint_maker.html   # STG青写真メーカー本体（単一HTML）
-├── sample(1).html             # The Ruins of Aaru（サンプルゲーム1）
-├── sample(2).html             # CYBER NEXUS 3030（サンプルゲーム2）
+├── sample(1).html             # CYBER UFO VS BAT LOAD（サンプルゲーム1）
+├── sample(2).html             # EIGHT CROWNS（サンプルゲーム2）
+├── sample(3).html             # SEA BATTLE STG（サンプルゲーム3）
 ├── bgm.dat                    # デフォルトBGM「Colony Escort: 16-Bit Hybrid」（XOR暗号化済）
 └── README.md                  # 本ドキュメント
 ```
