@@ -40,7 +40,7 @@
 
 ##　サンプルゲーム（このジェネレーターで作りました。制作はGeminiで行うので、毎回ちょっとずつ違った動きやUIになります）
 
-[The Ruins of Aaru（砂漠地帯、荒廃した大地、古代遺跡）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(1).html)
+[CYBER UFO VS BAT LOAD（Neon）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(1).html)
 
 [CYBER NEXUS 3030（レトロアーケード宇宙・サイバー空間）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(2).html)
 
