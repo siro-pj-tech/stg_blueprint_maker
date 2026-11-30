@@ -1,6 +1,6 @@
 # 📐 STG青写真メーカー (STG Blueprint Maker) v1.2
 
-指一本のお絵描き（落書き）から、Gemini専用のプロンプト＆設計データ（**STG青写真**）を錬成するブラウザツールです。  
+指一本のお絵描き（落書き）から、Gemini専用のプロンプト＆設計データ（**STG青写真**）を錬成するブラウザツールです。
 出力された呪文（または `stg_blueprint.json`）を Gemini に渡してCanvasで実行するだけで、描いたイラストがドット絵に清書され、その場で遊べる**1ステージ完結型・3分間の縦スクロールシューティングゲーム**が完成します。
 
 [▶今すぐ作ってみる](https://siro-pj-tech.github.io/stg_blueprint_maker/index.html)
