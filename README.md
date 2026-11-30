@@ -40,9 +40,11 @@
 
 ##　サンプルゲーム（このジェネレーターで作りました。制作はGeminiで行うので、毎回ちょっとずつ違った動きやUIになります）
 
-[CYBER UFO VS BAT LOAD（Neon）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(1).html)
+[CYBER UFO VS BAT LOAD（Gemini Neon）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(1).html)
 
-[EIGHT CROWNS（Hydrogen）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(2).html)
+[EIGHT CROWNS（Gemini Hydrogen）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(2).html)
+
+[SEA BATTLE STG（Claude Sonnet5.5）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(3).html)
 
 ---
 
