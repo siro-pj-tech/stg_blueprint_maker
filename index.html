@@ -39,7 +39,7 @@
       <div class="flex items-center justify-between">
         <div>
           <span class="inline-block text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 mb-1">
-            GEMINI BLUEPRINT SYSTEM v1.1
+            GEMINI &amp; CLAUDE BLUEPRINT v1.2
           </span>
           <h1 class="text-xl font-black tracking-tight text-white flex items-center gap-2">
             <span>📐</span> STG青写真メーカー
@@ -50,7 +50,7 @@
         </button>
       </div>
       <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
-        指一本で落書きして「STG青写真」を出力！犬でもバナナでも、<strong class="text-sky-300">描いたモチーフの特徴そのままのドット絵</strong>になって戦う3分間STGが完成します。
+        指一本で落書きして「STG青写真」を出力！犬でもバナナでも、<strong class="text-sky-300">1px黒フチ＆16色パレットの本格ドット絵</strong>になって戦う3分間STGが完成します。
       </p>
     </header>
 
@@ -62,7 +62,7 @@
           キャラクター＆パーツ設計図
         </h2>
         <span id="slotDimensionBadge" class="text-[11px] font-mono bg-slate-900/80 text-sky-300 px-2 py-0.5 rounded-md border border-sky-500/20">
-          標準サイズ
+          64×64px 論理グリッド
         </span>
       </div>
 
@@ -129,7 +129,7 @@
           <span class="text-3xl mb-2">🤖✨</span>
           <p class="text-sm font-bold text-amber-300">AIお任せデザインモード</p>
           <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-            他のスロットの画風や世界観に合わせて、<br />Geminiが自動でドット絵を生成します！
+            他のスロットの画風や世界観に合わせて、<br />AIが自動でドット絵を生成します！
           </p>
         </div>
       </div>
@@ -210,7 +210,7 @@
     <section class="bg-[#112240]/90 backdrop-blur border border-sky-500/30 rounded-2xl p-3.5 shadow-lg flex flex-col gap-2.5">
       <h2 class="text-sm font-extrabold text-sky-300 flex items-center gap-1.5">
         <span class="bg-sky-500 text-slate-950 w-5 h-5 rounded-full inline-flex items-center justify-center text-xs font-black">3</span>
-        STG青写真を出力してGeminiで遊ぶ
+        STG青写真を出力してAIで遊ぶ
       </h2>
 
       <button
@@ -218,7 +218,7 @@
         id="btnCopyPrompt"
         class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-black text-sm shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98]"
       >
-        <span>📋</span> Gemini用「STG青写真呪文」をコピー
+        <span>📋</span> AI用「STG青写真呪文」をコピー
       </button>
 
       <button
@@ -260,7 +260,7 @@
       <ol class="text-xs text-slate-200 space-y-2 list-decimal list-inside leading-relaxed">
         <li><strong>絵を描く：</strong>自機・ザコ敵・ボス・アイテムを指で描きます（面倒なものは「AIにお任せ」でOK）。</li>
         <li><strong>青写真を出力：</strong>「呪文をコピー」を押すか、「stg_blueprint.json」を保存します。</li>
-        <li><strong>Geminiで起動：</strong>Geminiのチャット欄に呪文を貼り付け（またはJSONファイルを添付して「実行して」と送信）すると、その場で遊べる3分間STGが完成します！</li>
+        <li><strong>Gemini / Claudeで起動：</strong>チャット欄に呪文を貼り付け（またはJSONファイルを添付して「実行して」と送信）すると、その場で遊べる3分間STGが完成します！</li>
       </ol>
       <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-800 text-[11px] text-slate-300 space-y-1">
         <div class="font-bold text-sky-300">🎮 完成するゲームの固定ルール</div>
@@ -283,28 +283,28 @@
           label: '🚀 自機（プレイヤー）',
           hint: '上向きに描こう！タッチ中オート連射',
           dirText: '▲ 上向き（進行方向）',
-          badgeText: '自機 24×24〜32×32',
+          badgeText: '自機 64×64px 論理グリッド',
           size: 320
         },
         enemy: {
           label: '👾 ザコ敵（基本Type-A）',
           hint: '下向きに描こう！AIがさらに3種の仲間も追加生成',
           dirText: '▼ 下向き（進軍方向）',
-          badgeText: 'ザコ敵 24×24',
+          badgeText: 'ザコ敵 64×64px 論理グリッド',
           size: 320
         },
         boss: {
           label: '💀 ステージボス（2:20頃出現）',
           hint: '迫力あるボスを下向きに描こう！コア弱点ギミック搭載',
           dirText: '▼ 下向き（ボス正面）',
-          badgeText: 'ボス 64×64',
+          badgeText: 'ボス 128×128px 論理グリッド',
           size: 320
         },
         item: {
           label: '💎 パワーアイテム（計3回出現）',
           hint: '3段階進化！①上3WAY → ②上3+下1 → ③レーザー砲',
           dirText: '✨ パワーアップアイテム',
-          badgeText: 'アイテム 20×20',
+          badgeText: 'アイテム 64×64px 論理グリッド',
           size: 320
         }
       };
@@ -620,16 +620,32 @@
         };
       }
 
-      // Gemini専用「STG青写真」マスタープロンプト＆JSON構造の構築
+      // AI用「STG青写真」マスタープロンプト＆JSON構造の構築
       function buildBlueprintData() {
         const clearMsg = clearMessageInput.value.trim();
         const themeNote = themeNoteInput.value.trim() || 'レトロアーケード宇宙・サイバー空間（AIにお任せ）';
 
         return {
-          blueprint_version: '1.1',
+          blueprint_version: '1.2',
           title: 'STG青写真 - 1ステージ完結型縦スクロールSTG',
           world_theme: themeNote,
           clear_message: clearMsg,
+          pixel_art_standard: {
+            format: 'PNG (no JPEG artifacts)',
+            logical_grid: {
+              small_sprites: '64x64 logical pixels (player, enemies, item)',
+              boss_sprite: '128x128 logical pixels'
+            },
+            scaling: 'Upscale with nearest-neighbor (imageSmoothingEnabled = false) so every pixel is a perfectly aligned square block',
+            rendering_constraints: [
+              'No anti-aliasing, no smooth gradients, no soft glow or blur',
+              'Limited palette (max 16 colors per sprite)',
+              'Solid dark outline exactly 1 logical pixel thick',
+              'Transparent background (or flat #FF00FF chroma key converted to alpha=0) with zero noise, gradient, or drop shadow',
+              'Keep the object fully inside the frame with a margin of at least 10% on all sides',
+              'Do not draw sparkles, floating particles, or glow effects separated from the object'
+            ]
+          },
           sprites: {
             player: getSlotPayload('player'),
             enemy_type_a: getSlotPayload('enemy'),
@@ -669,37 +685,42 @@
         };
       }
 
-      // Geminiへ渡す完全指示プロンプト文字列の生成
+      // AIへ渡す完全指示プロンプト文字列の生成
       function generateGeminiPrompt() {
         const bp = buildBlueprintData();
         const clearMsgInstruction = bp.clear_message
           ? `ボス撃破後のリザルト画面の中央に、祝福演出とともに次のクリアメッセージを大きく表示してください：\n「${bp.clear_message}」`
           : `ボス撃破後はスコア・撃破数・クリアタイムを表示する豪華なリザルト画面とリトライボタンを実装してください。`;
 
-        const formatSpriteDesc = (label, item, sizeHint) => {
+        const formatSpriteDesc = (label, item, gridSpec) => {
           const hintStr = item.motif_hint ? `（ユーザー指定のモチーフ名：「${item.motif_hint}」）` : '';
           if (item.mode === 'AUTO_AI_GENERATE') {
-            return `・${label}${hintStr}：【AIお任せ】${item.motif_hint ? `指定された「${item.motif_hint}」をモチーフに、` : '他のスプライトの画風・世界観に合わせて、'}新規に${sizeHint}のレトロ風ドット絵スプライト（オフスクリーンCanvas描画配列）をデザインしてください。`;
+            return `・${label}${hintStr}：【AIお任せ】${item.motif_hint ? `指定された「${item.motif_hint}」をモチーフに、` : '他のスプライトの画風・世界観に合わせて、'}上記の厳格ドット絵規格に従い **${gridSpec}** の論理グリッドで新規ドット絵スプライト（オフスクリーンCanvas描画配列）をデザインしてください。`;
           }
-          return `・${label}${hintStr}：【手描きBase64データあり】下記のBase64画像に描かれたモチーフの輪郭・パーツ（耳・目・舌・ヒゲ・果実の形など）を**1つも削らず忠実に読み取り**、戦闘機やメカへ勝手に改変せず、そのモチーフのまま${sizeHint}のレトロ風ドット絵スプライトへデジタル彩色・清書して登場させてください。\n  DATA: ${item.base64_png}`;
+          return `・${label}${hintStr}：【手描きBase64データあり】下記のBase64画像に描かれたモチーフの輪郭・パーツ（耳・目・舌・ヒゲ・果実の形など）を**1つも削らず忠実に読み取り**、戦闘機やメカへ勝手に改変せず、そのモチーフのまま上記の厳格ドット絵規格に従い **${gridSpec}** の論理グリッドへデジタル彩色・清書して登場させてください。\n  DATA: ${item.base64_png}`;
         };
 
         return `あなたはプロのレトロアーケードゲーム開発者です。
 以下の『STG青写真』データをもとに、外部ライブラリを使わない単一のHTMLファイル（HTML + CSS + JavaScript）で、スマホ縦画面でもPCでも即座に遊べる**1ステージ完結型の縦スクロールシューティングゲーム**を作成してください。
 
-【1. 手描きモチーフ絶対尊重＆デジタル彩色ドット絵化ルール（最重要）】
+【1. 厳格ピクセルアート（ドット絵）描画規格 ＆ 手描きモチーフ絶対尊重ルール】
 ・世界観テーマ：${bp.world_theme}
+・**【ドット絵の厳密なレンダリング規約（全スプライト共通・厳守）】**
+  - スプライトは必ず真の低解像度論理ピクセルグリッド（小型スプライトは **64×64論理ピクセル**、ステージボスは **128×128論理ピクセル**）上にオフスクリーンCanvas等でドット単位で構築し、ゲーム画面へ描画する際は必ず最近傍補間（\`ctx.imageSmoothingEnabled = false\`）で整数倍拡大して、すべてのドットが完全に整列した正方形ブロックとして表示されるようにすること。
+  - **禁止事項**：アンチエイリアス（半透明エッジ補間）、滑らかなグラデーション、ソフトグロー、ぼかし（\`shadowBlur\` 等）、ドロップシャドウは一切使用しないこと。
+  - **色数とアウトライン**：1スプライトあたり最大16色の限定パレットを使用し、外周および主要パーツの境界には **厳密に1論理ピクセル幅の濃い単色実線アウトライン** を引くこと。
+  - **背景と余白・独立ゴミピクセル禁止**：背景は完全な透過（アルファ=0、または単一フラット色 \`#FF00FF\` を透過変換）とし、ノイズや影を一切残さないこと。キャラクター本体はフレーム内側に **全周最低10%以上の余白（マージン）** を確保して収め、本体から切り離されたキラキラ・光粒・浮遊エフェクトをスプライト画像内に描かないこと。
 ・**【STG常識バイアスの禁止】**「シューティングゲームだから」という理由で、ユーザーの落書きを勝手に戦闘機・宇宙船・メカ装甲へ描き変えることは**厳禁**です。
   - たとえば「犬の顔（尖った耳・垂れた舌・丸い目・ヒゲ）」が描かれていたら犬の顔のまま、「バナナ」が描かれていたらバナナの形のまま空を飛び、口や先端から弾を発射させてください（シュールで愛嬌のあるドット絵を最優先すること）。
-・**【黒線輪郭のみの絵への自動彩色】** ユーザーが黒線（輪郭のみ）で描いている場合は、外周の輪郭シルエットと内部パーツの配置を100%維持したまま、そのモチーフにふさわしい豊かなベースカラー・影・ハイライトをAIが自動着色（デジタル彩色）し、背景とクッキリ見分けがつくリッチなドット絵（ピクセルアート）に仕上げてください。
-・コード生成前に、まず各Base64画像に何が描かれているか（パーツの特徴・形状）を観察・言語化し、その特徴をすべてピクセル配列に落とし込んでください。
-${formatSpriteDesc('自機（プレイヤー）', bp.sprites.player, '24x24〜32x32ドット（上向き）')}
-${formatSpriteDesc('ザコ敵 Type-A（基本型）', bp.sprites.enemy_type_a, '24x24ドット（下向き）')}
-${formatSpriteDesc('ステージボス（2:20頃出現）', bp.sprites.boss, '64x64ドット（下向き・迫力ある造形）')}
-${formatSpriteDesc('パワーアイテム（計3回出現）', bp.sprites.power_item, '20x20ドット（視認性の高い発光演出付き）')}
+  - ユーザーが黒線（輪郭のみ）で描いている場合も、外周シルエットとパーツ配置を崩さず、1論理ピクセルの黒フチを活かしたまま内側を16色以内のドット絵パレット（ベース色＋1〜2段階の明暗ドット）でデジタル彩色してください。
+・コード生成前に、まず各Base64画像に何が描かれているか（パーツの特徴・形状）を観察・言語化し、その特徴をすべて論理ピクセル配列に落とし込んでください。
+${formatSpriteDesc('自機（プレイヤー）', bp.sprites.player, '64×64論理ピクセル（上向き）')}
+${formatSpriteDesc('ザコ敵 Type-A（基本型）', bp.sprites.enemy_type_a, '64×64論理ピクセル（下向き）')}
+${formatSpriteDesc('ステージボス（2:20頃出現）', bp.sprites.boss, '128×128論理ピクセル（下向き・迫力ある造形）')}
+${formatSpriteDesc('パワーアイテム（計3回出現）', bp.sprites.power_item, '64×64論理ピクセル')}
 
 【2. ザコ敵4種バリエーション＆ステージボス戦の攻防設計】
-・ザコ敵はユーザー描画（またはお任せ）の「Type-A」に加え、同じ世界観・画風（シュールさやコミカルさも含めて統一）に合わせた**別デザインのザコ敵をさらに3体（計4種）**AIが自動デザインし、それぞれ異なる動きと弾幕を実装してゲームバランスを調整してください：
+・ザコ敵はユーザー描画（またはお任せ）の「Type-A」に加え、同じ世界観・画風（シュールさやコミカルさも含めて統一・64×64論理ピクセル・1px黒フチ・16色以内）に合わせた**別デザインのザコ敵をさらに3体（計4種）**AIが自動デザインし、それぞれ異なる動きと弾幕を実装してゲームバランスを調整してください：
   1. Type-A（基本編隊型）：直進降下＋単発狙い撃ち
   2. Type-B（高速蛇行型）：サイン波で素早く左右に揺れながら突撃
   3. Type-C（重装甲ホバリング型）：耐久力やや高め・画面上部で停止して3WAY拡散弾を放つ
@@ -782,7 +803,7 @@ ${formatSpriteDesc('パワーアイテム（計3回出現）', bp.sprites.power_
         const promptText = generateGeminiPrompt();
         const success = await copyTextToClipboard(promptText);
         if (success) {
-          showToast('📋 STG青写真呪文をコピーしました！Geminiに貼ってください');
+          showToast('📋 STG青写真呪文をコピーしました！AIに貼ってください');
         } else {
           showToast('コピーに失敗しました。下のプレビュー欄から手動コピーしてください', true);
         }
