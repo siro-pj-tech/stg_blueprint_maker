@@ -49,6 +49,7 @@
 [SEA BATTLE STG（Claude Sonnet5.5）](https://siro-pj-tech.github.io/stg_blueprint_maker/sample(3).html)
 
 ※Claudeは画像生成できないので、プロンプトを作ってもらってNanobanana2.1で制作したものを使用しています。
+
 ---
 
 ## 📁 リポジトリ構成
