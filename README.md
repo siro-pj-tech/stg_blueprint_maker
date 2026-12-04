@@ -4,7 +4,7 @@
 
 出力された呪文（または `stg_blueprint.json`）を AI に渡すだけで、描いたイラストが1px黒フチ・16色パレットのドット絵に清書され、その場で遊べる**1ステージ完結型・3分間の縦スクロールシューティングゲーム**が完成します。
 
-[▶ 今すぐ作ってみる](https://siro-pj-tech.github.io/stg_blueprint_maker/）
+[▶ 今すぐ作ってみる](https://siro-pj-tech.github.io/stg_blueprint_maker/index.html)
 
 ## ✨ 主な特徴
 
